@@ -1,7 +1,6 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.spy;
 
@@ -487,7 +486,7 @@ class SqlRewardBatchDeliveryAdapterTest extends PostgresqlMigrationTestSupport {
 
         doReturn(Mono.error(new RuntimeException("failed to write outcome event")))
                 .when(spiedAdapter)
-                .recordOutcomeEvent(eq("event-fail"), eq(INITIATIVE), eq("COMPLETATA"), eq(250L), eq(respJson));
+                .recordOutcomeEvent("event-fail", INITIATIVE, "COMPLETATA", 250L, respJson);
 
         StepVerifier.create(insertBatch("event-fail", RewardBatchStatus.PENDING_REFUND)
                         .then(setDeliveryAmount("event-fail", 250))

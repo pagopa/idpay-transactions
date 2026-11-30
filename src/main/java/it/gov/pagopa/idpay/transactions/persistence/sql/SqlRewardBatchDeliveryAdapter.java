@@ -19,6 +19,7 @@ import it.gov.pagopa.idpay.transactions.model.RewardBatch;
 import it.gov.pagopa.idpay.transactions.persistence.port.RewardBatchDeliveryPort;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -100,15 +101,12 @@ public class SqlRewardBatchDeliveryAdapter implements RewardBatchDeliveryPort {
         return Mono.defer(() -> {
                     validateIdentity(rewardBatchId, initiativeId);
                     return transactionalOperator.transactional(ConnectionFactoryUtils.getConnection(connectionFactory)
-                            .flatMap(connection -> insertEventWithinTransaction(
+                            .flatMap(connection -> insertDeliveryEventWithinTransaction(
                                     DSL.using(connection, SQLDialect.POSTGRES),
                                     rewardBatchId,
                                     initiativeId,
-                                    EVENT_TYPE_DELIVERY,
                                     outcome,
-                                    null,
                                     httpCode,
-                                    null,
                                     requestJson,
                                     responseJson
                             )));
@@ -127,16 +125,12 @@ public class SqlRewardBatchDeliveryAdapter implements RewardBatchDeliveryPort {
         return Mono.defer(() -> {
                     validateIdentity(rewardBatchId, initiativeId);
                     return transactionalOperator.transactional(ConnectionFactoryUtils.getConnection(connectionFactory)
-                            .flatMap(connection -> insertEventWithinTransaction(
+                            .flatMap(connection -> insertOutcomeEventWithinTransaction(
                                     DSL.using(connection, SQLDialect.POSTGRES),
                                     rewardBatchId,
                                     initiativeId,
-                                    EVENT_TYPE_OUTCOME,
-                                    null,
                                     invitaliaStatus,
-                                    null,
                                     amountPaidCents,
-                                    null,
                                     responseJson
                             )));
                 })
@@ -258,7 +252,7 @@ public class SqlRewardBatchDeliveryAdapter implements RewardBatchDeliveryPort {
                             nextBatchStatus = command.targetStatusIfAny().name();
                             nextValutaDate = command.refundValutaDate();
                             nextErrorMessage = command.refundErrorMessage();
-                            nextOutcomeTimestamp = LocalDateTime.now();
+                            nextOutcomeTimestamp = LocalDateTime.now(ZoneOffset.UTC);
                         } else {
                             return Mono.empty();
                         }
@@ -284,46 +278,6 @@ public class SqlRewardBatchDeliveryAdapter implements RewardBatchDeliveryPort {
                             .map(batchMapper::fromRecord)
                             .map(updatedBatch -> new OutcomeCheckUpdateResult(updatedBatch, statusChanged));
                 });
-    }
-
-    private Mono<Void> insertEventWithinTransaction(
-            DSLContext transactionDslContext,
-            String rewardBatchId,
-            String initiativeId,
-            String eventType,
-            String outcome,
-            String invitaliaStatus,
-            Integer httpCode,
-            Long amountPaidCents,
-            JSONB requestJson,
-            JSONB responseJson
-    ) {
-        return Mono.from(transactionDslContext
-                        .select(coalesce(max(REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER), val(0)).add(1))
-                        .from(REWARD_BATCH_DELIVERY_EVENTS)
-                        .where(REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID.eq(rewardBatchId)
-                                .and(REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE.eq(eventType))))
-                .map(Record1::value1)
-                .flatMap(nextAttempt -> Mono.from(transactionDslContext
-                        .insertInto(REWARD_BATCH_DELIVERY_EVENTS)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID, rewardBatchId)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.INITIATIVE_ID, initiativeId)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE, eventType)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER, nextAttempt)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.OUTCOME, outcome)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.INVITALIA_STATUS, invitaliaStatus)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.HTTP_CODE, httpCode)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.AMOUNT_PAID_CENTS, amountPaidCents)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.REQUEST, requestJson)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.RESPONSE, responseJson)
-                        .set(REWARD_BATCH_DELIVERY_EVENTS.CREATED_AT, currentLocalDateTime())
-                        .onConflict(
-                                REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID,
-                                REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE,
-                                REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER
-                        )
-                        .doNothing()))
-                .then();
     }
 
     private Mono<RewardBatch> snapshotWithinTransaction(
@@ -365,6 +319,74 @@ public class SqlRewardBatchDeliveryAdapter implements RewardBatchDeliveryPort {
                                         ).thenReturn(batchMapper.fromRecord(updatedBatch)));
                             });
                 });
+    }
+
+    private Mono<Void> insertDeliveryEventWithinTransaction(
+            DSLContext transactionDslContext,
+            String rewardBatchId,
+            String initiativeId,
+            String outcome,
+            Integer httpCode,
+            JSONB requestJson,
+            JSONB responseJson
+    ) {
+        return Mono.from(transactionDslContext
+                        .select(coalesce(max(REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER), val(0)).add(1))
+                        .from(REWARD_BATCH_DELIVERY_EVENTS)
+                        .where(REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID.eq(rewardBatchId)
+                                .and(REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE.eq(EVENT_TYPE_DELIVERY))))
+                .map(Record1::value1)
+                .flatMap(nextAttempt -> Mono.from(transactionDslContext
+                        .insertInto(REWARD_BATCH_DELIVERY_EVENTS)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID, rewardBatchId)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.INITIATIVE_ID, initiativeId)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE, EVENT_TYPE_DELIVERY)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER, nextAttempt)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.OUTCOME, outcome)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.HTTP_CODE, httpCode)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.REQUEST, requestJson)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.RESPONSE, responseJson)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.CREATED_AT, currentLocalDateTime())
+                        .onConflict(
+                                REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID,
+                                REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE,
+                                REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER
+                        )
+                        .doNothing()))
+                .then();
+    }
+
+    private Mono<Void> insertOutcomeEventWithinTransaction(
+            DSLContext transactionDslContext,
+            String rewardBatchId,
+            String initiativeId,
+            String invitaliaStatus,
+            Long amountPaidCents,
+            JSONB responseJson
+    ) {
+        return Mono.from(transactionDslContext
+                        .select(coalesce(max(REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER), val(0)).add(1))
+                        .from(REWARD_BATCH_DELIVERY_EVENTS)
+                        .where(REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID.eq(rewardBatchId)
+                                .and(REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE.eq(EVENT_TYPE_OUTCOME))))
+                .map(Record1::value1)
+                .flatMap(nextAttempt -> Mono.from(transactionDslContext
+                        .insertInto(REWARD_BATCH_DELIVERY_EVENTS)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID, rewardBatchId)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.INITIATIVE_ID, initiativeId)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE, EVENT_TYPE_OUTCOME)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER, nextAttempt)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.INVITALIA_STATUS, invitaliaStatus)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.AMOUNT_PAID_CENTS, amountPaidCents)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.RESPONSE, responseJson)
+                        .set(REWARD_BATCH_DELIVERY_EVENTS.CREATED_AT, currentLocalDateTime())
+                        .onConflict(
+                                REWARD_BATCH_DELIVERY_EVENTS.REWARD_BATCH_ID,
+                                REWARD_BATCH_DELIVERY_EVENTS.EVENT_TYPE,
+                                REWARD_BATCH_DELIVERY_EVENTS.ATTEMPT_NUMBER
+                        )
+                        .doNothing()))
+                .then();
     }
 
     private Mono<Integer> insertDeliveryTransactionsSnapshot(
