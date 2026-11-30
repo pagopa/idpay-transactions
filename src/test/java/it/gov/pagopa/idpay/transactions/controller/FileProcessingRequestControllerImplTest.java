@@ -11,7 +11,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,7 +40,7 @@ class FileProcessingRequestControllerImplTest {
                 "DESC"
         );
 
-        when(fileProcessingRequestService.getFileProcessingRequests(eq(expectedQuery))).thenReturn(Mono.just(expected));
+        when(fileProcessingRequestService.getFileProcessingRequests(expectedQuery)).thenReturn(Mono.just(expected));
 
         FileProcessingRequestListDTO result = controller.getFileProcessingRequests(
                 "merchant-1",
@@ -56,7 +55,7 @@ class FileProcessingRequestControllerImplTest {
         ).block();
 
         assertSame(expected, result);
-        verify(fileProcessingRequestService).getFileProcessingRequests(eq(expectedQuery));
+        verify(fileProcessingRequestService).getFileProcessingRequests(expectedQuery);
     }
 }
 

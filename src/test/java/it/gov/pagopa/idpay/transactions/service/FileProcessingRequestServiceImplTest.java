@@ -104,42 +104,52 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldThrowWhenRequestTypeIsNotSupported() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
+        FileProcessingRequestQuery request = query(
                 "merchant-1", null, "initiative", "TRANSACTIONS_FORFEIT", null,
                 0, 20, null, null
-        )));
+        );
+
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldThrowWhenRequestTypeIsMissing() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
+        FileProcessingRequestQuery request = query(
                 "merchant-1", null, "initiative", "   ", null,
                 0, 20, null, null
-        )));
+        );
+
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldThrowWhenHeadersAreMissing() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
+        FileProcessingRequestQuery request = query(
                 null, null, "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
-        )));
+        );
+
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldThrowWhenMerchantAndOrganizationRoleCoexist() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
+        FileProcessingRequestQuery request = query(
                 "merchant-1", "operator1", "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
-        )));
+        );
+
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldThrowWhenOrganizationRoleIsInvalid() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
+        FileProcessingRequestQuery request = query(
                 null, "invalid-role", "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
-        )));
+        );
+
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
