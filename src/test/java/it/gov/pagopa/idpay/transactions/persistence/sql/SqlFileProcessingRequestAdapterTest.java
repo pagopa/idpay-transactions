@@ -16,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import reactor.test.StepVerifier;
 
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -153,8 +154,8 @@ class SqlFileProcessingRequestAdapterTest {
         row.set(INITIATIVE_ID, "INITIATIVE_REVOKE_01");
         row.set(STATUS, "PARTIAL");
         row.set(REQUEST_FILE_NAME, "input.csv");
-        row.set(REQUEST_DATE, LocalDateTime.of(2026, 1, 10, 11, 0));
-        row.set(ELABORATION_DATE, LocalDateTime.of(2026, 1, 10, 12, 0));
+        row.set(REQUEST_DATE, LocalDateTime.of(2026, Month.JANUARY, 10, 11, 0));
+        row.set(ELABORATION_DATE, LocalDateTime.of(2026, Month.JANUARY, 10, 12, 0));
         row.set(MERCHANT_ID, "MRC0001");
         row.set(BUSINESS_NAME, "Merchant Test");
         row.set(REQUESTED_ITEMS_COUNT, 10L);

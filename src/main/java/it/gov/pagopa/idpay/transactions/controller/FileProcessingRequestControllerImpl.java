@@ -1,6 +1,7 @@
 package it.gov.pagopa.idpay.transactions.controller;
 
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
+import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestQuery;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestService;
 import it.gov.pagopa.idpay.transactions.utils.Utilities;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +34,7 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 Utilities.sanitizeString(initiativeId),
                 Utilities.sanitizeString(requestType));
 
-        return fileProcessingRequestService.getFileProcessingRequests(
+        FileProcessingRequestQuery query = new FileProcessingRequestQuery(
                 merchantId,
                 organizationRole,
                 initiativeId,
@@ -44,6 +45,7 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 sort,
                 direction
         );
+        return fileProcessingRequestService.getFileProcessingRequests(query);
     }
 }
 

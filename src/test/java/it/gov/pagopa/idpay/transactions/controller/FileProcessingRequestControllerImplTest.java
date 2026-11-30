@@ -1,6 +1,7 @@
 package it.gov.pagopa.idpay.transactions.controller;
 
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
+import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestQuery;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,8 +29,7 @@ class FileProcessingRequestControllerImplTest {
     @Test
     void shouldDelegateToService() {
         FileProcessingRequestListDTO expected = FileProcessingRequestListDTO.builder().page(0).size(20).build();
-
-        when(fileProcessingRequestService.getFileProcessingRequests(
+        FileProcessingRequestQuery expectedQuery = new FileProcessingRequestQuery(
                 "merchant-1",
                 null,
                 "initiative",
@@ -39,7 +39,9 @@ class FileProcessingRequestControllerImplTest {
                 20,
                 "requestDate",
                 "DESC"
-        )).thenReturn(Mono.just(expected));
+        );
+
+        when(fileProcessingRequestService.getFileProcessingRequests(eq(expectedQuery))).thenReturn(Mono.just(expected));
 
         FileProcessingRequestListDTO result = controller.getFileProcessingRequests(
                 "merchant-1",
@@ -54,17 +56,7 @@ class FileProcessingRequestControllerImplTest {
         ).block();
 
         assertSame(expected, result);
-        verify(fileProcessingRequestService).getFileProcessingRequests(
-                eq("merchant-1"),
-                eq(null),
-                eq("initiative"),
-                eq(REQUEST_TYPE),
-                eq("PARTIAL"),
-                eq(0),
-                eq(20),
-                eq("requestDate"),
-                eq("DESC")
-        );
+        verify(fileProcessingRequestService).getFileProcessingRequests(eq(expectedQuery));
     }
 }
 

@@ -43,20 +43,10 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     }
 
     @Override
-    public Mono<FileProcessingRequestListDTO> getFileProcessingRequests(
-            String merchantId,
-            String organizationRole,
-            String initiativeId,
-            String requestType,
-            String status,
-            int page,
-            int size,
-            String sort,
-            String direction
-    ) {
-        validateRequestHeaders(merchantId, organizationRole);
+    public Mono<FileProcessingRequestListDTO> getFileProcessingRequests(FileProcessingRequestQuery query) {
+        validateRequestHeaders(query.merchantId(), query.organizationRole());
 
-        if (requestType == null || requestType.isBlank()) {
+        if (query.requestType() == null || query.requestType().isBlank()) {
             throw new ClientExceptionWithBody(
                     HttpStatus.BAD_REQUEST,
                     REPORT_TYPE_REQUIRED,
@@ -64,7 +54,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             );
         }
 
-        if (!SUPPORTED_REQUEST_TYPE.equalsIgnoreCase(requestType)) {
+        if (!SUPPORTED_REQUEST_TYPE.equalsIgnoreCase(query.requestType())) {
             throw new ClientExceptionWithBody(
                     HttpStatus.BAD_REQUEST,
                     INVALID_REPORT_TYPE,
@@ -72,26 +62,26 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             );
         }
 
-        Sort.Direction sortDirection = Sort.Direction.fromOptionalString(direction).orElse(Sort.Direction.DESC);
-        String sortField = (sort == null || sort.isBlank()) ? DEFAULT_SORT_FIELD : sort;
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(sortDirection, sortField));
+        Sort.Direction sortDirection = Sort.Direction.fromOptionalString(query.direction()).orElse(Sort.Direction.DESC);
+        String sortField = (query.sort() == null || query.sort().isBlank()) ? DEFAULT_SORT_FIELD : query.sort();
+        PageRequest pageable = PageRequest.of(query.page(), query.size(), Sort.by(sortDirection, sortField));
 
         return fileProcessingRequestPort.findFileProcessingRequests(
-                        merchantId,
-                        organizationRole,
-                        initiativeId,
-                        requestType,
-                        status,
+                        query.merchantId(),
+                        query.organizationRole(),
+                        query.initiativeId(),
+                        query.requestType(),
+                        query.status(),
                         pageable
                 )
                 .map(this::toDTO)
                 .collectList()
                 .zipWith(fileProcessingRequestPort.countFileProcessingRequests(
-                        merchantId,
-                        organizationRole,
-                        initiativeId,
-                        requestType,
-                        status
+                        query.merchantId(),
+                        query.organizationRole(),
+                        query.initiativeId(),
+                        query.requestType(),
+                        query.status()
                 ))
                 .map(tuple -> {
                     PageImpl<FileProcessingRequestDTO> pageResult = new PageImpl<>(tuple.getT1(), pageable, tuple.getT2());

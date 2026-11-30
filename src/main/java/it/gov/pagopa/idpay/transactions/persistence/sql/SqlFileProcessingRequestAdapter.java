@@ -160,21 +160,21 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
         return condition;
     }
 
-    private FileProcessingRequest toModel(Record record) {
+    private FileProcessingRequest toModel(Record dbRecord) {
         return FileProcessingRequest.builder()
-                .id(record.get(ID))
-                .requestType(record.get(REQUEST_TYPE))
-                .initiativeId(record.get(INITIATIVE_ID))
-                .status(record.get(STATUS))
-                .requestFileName(record.get(REQUEST_FILE_NAME))
-                .requestDate(record.get(REQUEST_DATE))
-                .elaborationDate(record.get(ELABORATION_DATE))
-                .merchantId(record.get(MERCHANT_ID))
-                .businessName(record.get(BUSINESS_NAME))
-                .requestedItemsCount(record.get(REQUESTED_ITEMS_COUNT))
-                .processedItemsCount(record.get(PROCESSED_ITEMS_COUNT))
-                .operatorLevel(record.get(OPERATOR_LEVEL))
-                .reportFileName(record.get(REPORT_FILE_NAME))
+                .id(dbRecord.get(ID))
+                .requestType(dbRecord.get(REQUEST_TYPE))
+                .initiativeId(dbRecord.get(INITIATIVE_ID))
+                .status(dbRecord.get(STATUS))
+                .requestFileName(dbRecord.get(REQUEST_FILE_NAME))
+                .requestDate(dbRecord.get(REQUEST_DATE))
+                .elaborationDate(dbRecord.get(ELABORATION_DATE))
+                .merchantId(dbRecord.get(MERCHANT_ID))
+                .businessName(dbRecord.get(BUSINESS_NAME))
+                .requestedItemsCount(dbRecord.get(REQUESTED_ITEMS_COUNT))
+                .processedItemsCount(dbRecord.get(PROCESSED_ITEMS_COUNT))
+                .operatorLevel(dbRecord.get(OPERATOR_LEVEL))
+                .reportFileName(dbRecord.get(REPORT_FILE_NAME))
                 .build();
     }
 

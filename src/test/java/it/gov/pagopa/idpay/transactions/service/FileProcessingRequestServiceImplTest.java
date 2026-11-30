@@ -59,10 +59,10 @@ class FileProcessingRequestServiceImplTest {
                 "merchant-1", null, "initiative", REQUEST_TYPE, "PARTIAL"
         )).thenReturn(Mono.just(1L));
 
-        StepVerifier.create(service.getFileProcessingRequests(
+        StepVerifier.create(service.getFileProcessingRequests(query(
                         "merchant-1", null, "initiative", REQUEST_TYPE, "PARTIAL",
                         0, 20, "requestDate", "DESC"
-                ))
+                )))
                 .assertNext(result -> {
                     assertEquals(1, result.getTotalElements());
                     assertEquals(1, result.getFileProcessingRequests().size());
@@ -94,52 +94,52 @@ class FileProcessingRequestServiceImplTest {
                 "merchant-1", null, "initiative", REQUEST_TYPE, null
         )).thenReturn(Mono.just(1L));
 
-        StepVerifier.create(service.getFileProcessingRequests(
+        StepVerifier.create(service.getFileProcessingRequests(query(
                         "merchant-1", null, "initiative", REQUEST_TYPE, null,
                         0, 20, null, null
-                ))
+                )))
                 .assertNext(result -> assertEquals(null, result.getFileProcessingRequests().getFirst().getReportFileName()))
                 .verifyComplete();
     }
 
     @Test
     void shouldThrowWhenRequestTypeIsNotSupported() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
                 "merchant-1", null, "initiative", "TRANSACTIONS_FORFEIT", null,
                 0, 20, null, null
-        ));
+        )));
     }
 
     @Test
     void shouldThrowWhenRequestTypeIsMissing() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
                 "merchant-1", null, "initiative", "   ", null,
                 0, 20, null, null
-        ));
+        )));
     }
 
     @Test
     void shouldThrowWhenHeadersAreMissing() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
                 null, null, "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
-        ));
+        )));
     }
 
     @Test
     void shouldThrowWhenMerchantAndOrganizationRoleCoexist() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
                 "merchant-1", "operator1", "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
-        ));
+        )));
     }
 
     @Test
     void shouldThrowWhenOrganizationRoleIsInvalid() {
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(query(
                 null, "invalid-role", "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
-        ));
+        )));
     }
 
     @Test
@@ -151,10 +151,10 @@ class FileProcessingRequestServiceImplTest {
                 null, "OpErAtOr1", "initiative", REQUEST_TYPE, null
         )).thenReturn(Mono.just(0L));
 
-        StepVerifier.create(service.getFileProcessingRequests(
+        StepVerifier.create(service.getFileProcessingRequests(query(
                         null, "OpErAtOr1", "initiative", REQUEST_TYPE, null,
                         0, 10, null, "unexpected"
-                ))
+                )))
                 .assertNext(result -> {
                     assertEquals(0, result.getTotalElements());
                     assertEquals(0, result.getTotalPages());
@@ -171,6 +171,30 @@ class FileProcessingRequestServiceImplTest {
         assertEquals(0, captured.getPageNumber());
         assertEquals(10, captured.getPageSize());
         assertEquals(Sort.Direction.DESC, order.getDirection());
+    }
+
+    private static FileProcessingRequestQuery query(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestType,
+            String status,
+            int page,
+            int size,
+            String sort,
+            String direction
+    ) {
+        return new FileProcessingRequestQuery(
+                merchantId,
+                organizationRole,
+                initiativeId,
+                requestType,
+                status,
+                page,
+                size,
+                sort,
+                direction
+        );
     }
 }
 
