@@ -4,6 +4,8 @@ import it.gov.pagopa.common.web.exception.*;
 import it.gov.pagopa.idpay.transactions.config.InitiativeNotFoundException;
 import it.gov.pagopa.idpay.transactions.connector.rest.MerchantRestClient;
 import it.gov.pagopa.idpay.transactions.connector.rest.PaymentRestClient;
+import it.gov.pagopa.idpay.transactions.connector.rest.dto.MerchantDetailDTO;
+import it.gov.pagopa.idpay.transactions.connector.rest.selfcare.dto.InstitutionList;
 import it.gov.pagopa.idpay.transactions.data.factory.DataFactoryService;
 import it.gov.pagopa.idpay.transactions.exception.AzureConnectingErrorException;
 import it.gov.pagopa.idpay.transactions.connector.rest.dto.InitiativeDetailDTO;
@@ -881,77 +883,99 @@ public class RewardBatchServiceImpl implements RewardBatchService {
                                 MERCHANT_NOT_FOUND,
                                 ERROR_MESSAGE_MERCHANT_NOT_FOUND.formatted(rewardBatch.getMerchantId(), initiativeId))))
                         .flatMap(merchantDetail -> selfcareInstitutionsRestClient.getInstitutions(merchantDetail.getFiscalCode())
-                                .flatMap(institutionList -> {
-                                    if (institutionList.getInstitutions() == null || institutionList.getInstitutions().isEmpty()) {
-                                        return Mono.error(new ClientExceptionWithBody(
-                                                HttpStatus.NOT_FOUND,
-                                                MERCHANT_NOT_FOUND_IN_SELFCARE,
-                                                ERROR_MESSAGE_MERCHANT_NOT_FOUND_IN_SELFCARE.formatted(merchantDetail.getFiscalCode())));
-                                    }
-                                    if (institutionList.getInstitutions().size() > 1) {
-                                        return Mono.error(new ClientExceptionWithBody(
-                                                HttpStatus.CONFLICT,
-                                                AMBIGUOUS_MERCHANT_DATA_IN_SELFCARE,
-                                                ERROR_MESSAGE_AMBIGUOUS_MERCHANT_DATA_IN_SELFCARE.formatted(merchantDetail.getFiscalCode())));
-                                    }
-
-                                    InstitutionDTO institution = institutionList.getInstitutions().getFirst();
-
-                                    DeliveryRequest deliveryRequest = DeliveryRequest.builder()
-                                            .id(rewardBatchId)
-                                            .anagrafica(AnagraficaDTO.builder()
-                                                    .partitaIvaCliente(merchantDetail.getVatNumber())
-                                                    .codiceFiscaleCliente(merchantDetail.getFiscalCode())
-                                                    .ragioneSocialeIntestatario(merchantDetail.getBusinessName())
-                                                    .cap(institution.getZipCode())
-                                                    .indirizzo(institution.getAddress())
-                                                    .localita(institution.getCity())
-                                                    .provincia(institution.getCounty())
-                                                    .pec(institution.getDigitalAddress())
-                                                    .build())
-                                            .erogazione(ErogazioneDTO.builder()
-                                                    .idPratica(rewardBatchId)
-                                                            .dataAmmissione(rewardBatch.getApprovalDate())
-                                                    .ibanBeneficiario(merchantDetail.getIban())
-                                                            .importo(rewardBatch.getDeliveryAmountCents() / 100.0)
-                                                    .intestatarioContoCorrente(merchantDetail.getIbanHolder())
-                                                    .build())
-                                            .build();
-
+                                .flatMap(institutionList -> resolveSingleInstitution(merchantDetail.getFiscalCode(), institutionList))
+                                .flatMap(institution -> {
+                                    DeliveryRequest deliveryRequest = buildDeliveryRequest(
+                                            rewardBatchId,
+                                            rewardBatch,
+                                            merchantDetail,
+                                            institution
+                                    );
                                     return erogazioniRestClient.postErogazione(deliveryRequest)
-                                                    .flatMap(outcome -> rewardBatchDeliveryPort.recordDeliveryOutcome(
-                                                            rewardBatchId,
-                                                            initiativeId,
-                                                            outcome
-                                                            )
-                                                            .switchIfEmpty(outcomePersistenceStateMismatch(
-                                                                    rewardBatchId,
-                                                                    "delivery outcome"
-                                                            ))
-                                                    .flatMap(updatedBatch -> rewardBatchDeliveryPort.recordDeliveryEvent(
-                                                                    rewardBatchId,
-                                                                    initiativeId,
-                                                                    resolveDeliveryEventOutcome(outcome),
-                                                                    outcome.getCode() > 0 ? outcome.getCode() : null,
-                                                                    buildSanitizedDeliveryRequestJson(deliveryRequest),
-                                                                    toJooqJsonb(outcome)
-                                                            )
-                                                            .onErrorResume(ex -> {
-                                                                log.error("[PROCESS_BATCH] Failed to persist delivery event for batch {}",
-                                                                        Utilities.sanitizeString(rewardBatchId), ex);
-                                                                return Mono.empty();
-                                                            })
-                                                            .thenReturn(updatedBatch)))
-                                            .doOnNext(updated -> {
-                                                if (updated.getStatus() == RewardBatchStatus.PENDING_REFUND) {
-                                                    log.info("[PROCESS_BATCH] Batch {} delivery succeeded. Status moved to PENDING_REFUND", rewardBatchId);
-                                                } else {
-                                                    log.warn("[PROCESS_BATCH] Batch {} delivery rejected by server: {}",
-                                                            rewardBatchId,
-                                                            outcomeMessage(updated));
-                                                }
-                                            });
+                                            .flatMap(outcome -> persistDeliveryOutcomeAndEvent(
+                                                    rewardBatchId,
+                                                    initiativeId,
+                                                    deliveryRequest,
+                                                    outcome
+                                            ));
                                 })));
+    }
+
+    private Mono<InstitutionDTO> resolveSingleInstitution(String fiscalCode, InstitutionList institutionList) {
+        if (institutionList.getInstitutions() == null || institutionList.getInstitutions().isEmpty()) {
+            return Mono.error(new ClientExceptionWithBody(
+                    HttpStatus.NOT_FOUND,
+                    MERCHANT_NOT_FOUND_IN_SELFCARE,
+                    ERROR_MESSAGE_MERCHANT_NOT_FOUND_IN_SELFCARE.formatted(fiscalCode)));
+        }
+        if (institutionList.getInstitutions().size() > 1) {
+            return Mono.error(new ClientExceptionWithBody(
+                    HttpStatus.CONFLICT,
+                    AMBIGUOUS_MERCHANT_DATA_IN_SELFCARE,
+                    ERROR_MESSAGE_AMBIGUOUS_MERCHANT_DATA_IN_SELFCARE.formatted(fiscalCode)));
+        }
+        return Mono.just(institutionList.getInstitutions().getFirst());
+    }
+
+    private DeliveryRequest buildDeliveryRequest(
+            String rewardBatchId,
+            RewardBatch rewardBatch,
+            MerchantDetailDTO merchantDetail,
+            InstitutionDTO institution
+    ) {
+        return DeliveryRequest.builder()
+                .id(rewardBatchId)
+                .anagrafica(AnagraficaDTO.builder()
+                        .partitaIvaCliente(merchantDetail.getVatNumber())
+                        .codiceFiscaleCliente(merchantDetail.getFiscalCode())
+                        .ragioneSocialeIntestatario(merchantDetail.getBusinessName())
+                        .cap(institution.getZipCode())
+                        .indirizzo(institution.getAddress())
+                        .localita(institution.getCity())
+                        .provincia(institution.getCounty())
+                        .pec(institution.getDigitalAddress())
+                        .build())
+                .erogazione(ErogazioneDTO.builder()
+                        .idPratica(rewardBatchId)
+                        .dataAmmissione(rewardBatch.getApprovalDate())
+                        .ibanBeneficiario(merchantDetail.getIban())
+                        .importo(rewardBatch.getDeliveryAmountCents() / 100.0)
+                        .intestatarioContoCorrente(merchantDetail.getIbanHolder())
+                        .build())
+                .build();
+    }
+
+    private Mono<RewardBatch> persistDeliveryOutcomeAndEvent(
+            String rewardBatchId,
+            String initiativeId,
+            DeliveryRequest deliveryRequest,
+            DeliveryOutcomeDTO outcome
+    ) {
+        return rewardBatchDeliveryPort.recordDeliveryOutcome(rewardBatchId, initiativeId, outcome)
+                .switchIfEmpty(outcomePersistenceStateMismatch(rewardBatchId, "delivery outcome"))
+                .flatMap(updatedBatch -> rewardBatchDeliveryPort.recordDeliveryEvent(
+                                rewardBatchId,
+                                initiativeId,
+                                resolveDeliveryEventOutcome(outcome),
+                                outcome.getCode() > 0 ? outcome.getCode() : null,
+                                buildSanitizedDeliveryRequestJson(deliveryRequest),
+                                toJooqJsonb(outcome)
+                        )
+                        .onErrorResume(ex -> {
+                            log.error("[PROCESS_BATCH] Failed to persist delivery event for batch {}",
+                                    Utilities.sanitizeString(rewardBatchId), ex);
+                            return Mono.empty();
+                        })
+                        .thenReturn(updatedBatch))
+                .doOnNext(updated -> {
+                    if (updated.getStatus() == RewardBatchStatus.PENDING_REFUND) {
+                        log.info("[PROCESS_BATCH] Batch {} delivery succeeded. Status moved to PENDING_REFUND", rewardBatchId);
+                    } else {
+                        log.warn("[PROCESS_BATCH] Batch {} delivery rejected by server: {}",
+                                rewardBatchId,
+                                outcomeMessage(updated));
+                    }
+                });
     }
 
     private static String resolveDeliveryEventOutcome(DeliveryOutcomeDTO outcome) {
