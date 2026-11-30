@@ -1,0 +1,49 @@
+package it.gov.pagopa.idpay.transactions.controller;
+
+import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
+import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestService;
+import it.gov.pagopa.idpay.transactions.utils.Utilities;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
+
+@RestController
+@Slf4j
+public class FileProcessingRequestControllerImpl implements FileProcessingRequestController {
+
+    private final FileProcessingRequestService fileProcessingRequestService;
+
+    public FileProcessingRequestControllerImpl(FileProcessingRequestService fileProcessingRequestService) {
+        this.fileProcessingRequestService = fileProcessingRequestService;
+    }
+
+    @Override
+    public Mono<FileProcessingRequestListDTO> getFileProcessingRequests(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestType,
+            String status,
+            int page,
+            int size,
+            String sort,
+            String direction
+    ) {
+        log.info("[GET_FILE_PROCESSING_REQUESTS] Request received for initiative: {}, requestType: {}",
+                Utilities.sanitizeString(initiativeId),
+                Utilities.sanitizeString(requestType));
+
+        return fileProcessingRequestService.getFileProcessingRequests(
+                merchantId,
+                organizationRole,
+                initiativeId,
+                requestType,
+                status,
+                page,
+                size,
+                sort,
+                direction
+        );
+    }
+}
+

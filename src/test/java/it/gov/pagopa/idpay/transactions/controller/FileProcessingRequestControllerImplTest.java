@@ -1,0 +1,70 @@
+package it.gov.pagopa.idpay.transactions.controller;
+
+import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
+import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Mono;
+
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class FileProcessingRequestControllerImplTest {
+
+    private static final String REQUEST_TYPE = "TRANSACTIONS_REVOKE";
+
+    @Mock
+    private FileProcessingRequestService fileProcessingRequestService;
+
+    @InjectMocks
+    private FileProcessingRequestControllerImpl controller;
+
+    @Test
+    void shouldDelegateToService() {
+        FileProcessingRequestListDTO expected = FileProcessingRequestListDTO.builder().page(0).size(20).build();
+
+        when(fileProcessingRequestService.getFileProcessingRequests(
+                "merchant-1",
+                null,
+                "initiative",
+                REQUEST_TYPE,
+                "PARTIAL",
+                0,
+                20,
+                "requestDate",
+                "DESC"
+        )).thenReturn(Mono.just(expected));
+
+        FileProcessingRequestListDTO result = controller.getFileProcessingRequests(
+                "merchant-1",
+                null,
+                "initiative",
+                REQUEST_TYPE,
+                "PARTIAL",
+                0,
+                20,
+                "requestDate",
+                "DESC"
+        ).block();
+
+        assertSame(expected, result);
+        verify(fileProcessingRequestService).getFileProcessingRequests(
+                eq("merchant-1"),
+                eq(null),
+                eq("initiative"),
+                eq(REQUEST_TYPE),
+                eq("PARTIAL"),
+                eq(0),
+                eq(20),
+                eq("requestDate"),
+                eq("DESC")
+        );
+    }
+}
+
