@@ -6,9 +6,11 @@ import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPo
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -108,11 +111,66 @@ class FileProcessingRequestServiceImplTest {
     }
 
     @Test
+    void shouldThrowWhenRequestTypeIsMissing() {
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
+                "merchant-1", null, "initiative", "   ", null,
+                0, 20, null, null
+        ));
+    }
+
+    @Test
     void shouldThrowWhenHeadersAreMissing() {
         assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
                 null, null, "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
         ));
+    }
+
+    @Test
+    void shouldThrowWhenMerchantAndOrganizationRoleCoexist() {
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
+                "merchant-1", "operator1", "initiative", REQUEST_TYPE, null,
+                0, 20, null, null
+        ));
+    }
+
+    @Test
+    void shouldThrowWhenOrganizationRoleIsInvalid() {
+        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(
+                null, "invalid-role", "initiative", REQUEST_TYPE, null,
+                0, 20, null, null
+        ));
+    }
+
+    @Test
+    void shouldUseDefaultSortAndDirectionWhenMissing() {
+        when(fileProcessingRequestPort.findFileProcessingRequests(
+                eq(null), eq("OpErAtOr1"), eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
+        )).thenReturn(Flux.empty());
+        when(fileProcessingRequestPort.countFileProcessingRequests(
+                null, "OpErAtOr1", "initiative", REQUEST_TYPE, null
+        )).thenReturn(Mono.just(0L));
+
+        StepVerifier.create(service.getFileProcessingRequests(
+                        null, "OpErAtOr1", "initiative", REQUEST_TYPE, null,
+                        0, 10, null, "unexpected"
+                ))
+                .assertNext(result -> {
+                    assertEquals(0, result.getTotalElements());
+                    assertEquals(0, result.getTotalPages());
+                })
+                .verifyComplete();
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(fileProcessingRequestPort, times(1)).findFileProcessingRequests(
+                eq(null), eq("OpErAtOr1"), eq("initiative"), eq(REQUEST_TYPE), eq(null), pageableCaptor.capture()
+        );
+
+        Pageable captured = pageableCaptor.getValue();
+        Sort.Order order = captured.getSort().getOrderFor("requestDate");
+        assertEquals(0, captured.getPageNumber());
+        assertEquals(10, captured.getPageSize());
+        assertEquals(Sort.Direction.DESC, order.getDirection());
     }
 }
 
