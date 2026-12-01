@@ -1,4 +1,4 @@
-CREATE TABLE file_processing_requests (
+CREATE TABLE IF NOT EXISTS file_processing_requests (
     id TEXT PRIMARY KEY,
     request_type TEXT NOT NULL,
     initiative_id TEXT NOT NULL,
@@ -21,6 +21,6 @@ CREATE TABLE file_processing_requests (
             )
 );
 
-CREATE INDEX idx_file_processing_requests_initiative_type_request
+CREATE INDEX IF NOT EXISTS idx_file_processing_requests_initiative_type_request
     ON file_processing_requests (initiative_id, request_type, request_date DESC);
 
