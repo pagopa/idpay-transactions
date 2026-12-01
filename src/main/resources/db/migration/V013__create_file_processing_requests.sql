@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS file_processing_requests (
     processed_items_count BIGINT NOT NULL DEFAULT 0,
     operator_level TEXT,
     report_file_name TEXT,
+    original_file_name TEXT,
     CONSTRAINT ck_file_request_requested_count_non_negative
         CHECK (requested_items_count >= 0),
     CONSTRAINT ck_file_request_processed_within_requested
