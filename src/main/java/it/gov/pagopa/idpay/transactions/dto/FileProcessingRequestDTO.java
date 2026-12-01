@@ -24,6 +24,7 @@ public class FileProcessingRequestDTO {
     private Long requestedItemsCount;
     private Long processedItemsCount;
     private String operatorLevel;
+    private String originalFileName;
     private String reportFileName;
 }
 

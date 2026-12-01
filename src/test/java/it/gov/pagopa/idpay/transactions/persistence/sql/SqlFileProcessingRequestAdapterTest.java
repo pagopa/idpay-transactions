@@ -36,6 +36,7 @@ class SqlFileProcessingRequestAdapterTest {
     private static final Field<Long> REQUESTED_ITEMS_COUNT = DSL.field(DSL.name("requested_items_count"), Long.class);
     private static final Field<Long> PROCESSED_ITEMS_COUNT = DSL.field(DSL.name("processed_items_count"), Long.class);
     private static final Field<String> OPERATOR_LEVEL = DSL.field(DSL.name("operator_level"), String.class);
+    private static final Field<String> ORIGINAL_FILE_NAME = DSL.field(DSL.name("original_file_name"), String.class);
     private static final Field<String> REPORT_FILE_NAME = DSL.field(DSL.name("report_file_name"), String.class);
 
     @Test
@@ -55,6 +56,7 @@ class SqlFileProcessingRequestAdapterTest {
                     assertEquals("id-1", row.getId());
                     assertEquals("TRANSACTIONS_REVOKE", row.getRequestType());
                     assertEquals("MRC0001", row.getMerchantId());
+                    assertEquals("input-original.csv", row.getOriginalFileName());
                 })
                 .verifyComplete();
 
@@ -132,6 +134,7 @@ class SqlFileProcessingRequestAdapterTest {
                 REQUESTED_ITEMS_COUNT,
                 PROCESSED_ITEMS_COUNT,
                 OPERATOR_LEVEL,
+                ORIGINAL_FILE_NAME,
                 REPORT_FILE_NAME
         );
         var row = dsl.newRecord(
@@ -147,6 +150,7 @@ class SqlFileProcessingRequestAdapterTest {
                 REQUESTED_ITEMS_COUNT,
                 PROCESSED_ITEMS_COUNT,
                 OPERATOR_LEVEL,
+                ORIGINAL_FILE_NAME,
                 REPORT_FILE_NAME
         );
         row.set(ID, "id-1");
@@ -161,6 +165,7 @@ class SqlFileProcessingRequestAdapterTest {
         row.set(REQUESTED_ITEMS_COUNT, 10L);
         row.set(PROCESSED_ITEMS_COUNT, 9L);
         row.set(OPERATOR_LEVEL, "operator1");
+        row.set(ORIGINAL_FILE_NAME, "input-original.csv");
         row.set(REPORT_FILE_NAME, "output.csv");
         result.add(row);
         return new MockResult(1, result);
@@ -180,6 +185,7 @@ class SqlFileProcessingRequestAdapterTest {
                 REQUESTED_ITEMS_COUNT,
                 PROCESSED_ITEMS_COUNT,
                 OPERATOR_LEVEL,
+                ORIGINAL_FILE_NAME,
                 REPORT_FILE_NAME
         );
         return new MockResult(0, result);

@@ -48,6 +48,7 @@ class FileProcessingRequestServiceImplTest {
                 .initiativeId("initiative")
                 .status("PARTIAL")
                 .requestFileName("input.csv")
+                .originalFileName("input-original.csv")
                 .requestDate(LocalDateTime.now())
                 .reportFileName("output.csv")
                 .build();
@@ -66,6 +67,7 @@ class FileProcessingRequestServiceImplTest {
                 .assertNext(result -> {
                     assertEquals(1, result.getTotalElements());
                     assertEquals(1, result.getFileProcessingRequests().size());
+                    assertEquals("input-original.csv", result.getFileProcessingRequests().getFirst().getOriginalFileName());
                     assertEquals("output.csv", result.getFileProcessingRequests().getFirst().getReportFileName());
                 })
                 .verifyComplete();
@@ -83,6 +85,7 @@ class FileProcessingRequestServiceImplTest {
                 .initiativeId("initiative")
                 .status("COMPLETED")
                 .requestFileName("input.csv")
+                .originalFileName("input-original.csv")
                 .requestDate(LocalDateTime.now())
                 .reportFileName("output.csv")
                 .build();

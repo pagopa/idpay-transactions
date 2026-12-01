@@ -113,6 +113,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                 .requestedItemsCount(request.getRequestedItemsCount())
                 .processedItemsCount(request.getProcessedItemsCount())
                 .operatorLevel(request.getOperatorLevel())
+                .originalFileName(request.getOriginalFileName())
                 .reportFileName(reportFileName)
                 .build();
     }

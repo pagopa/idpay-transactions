@@ -41,6 +41,7 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
     private static final Field<Long> REQUESTED_ITEMS_COUNT = DSL.field(DSL.name("requested_items_count"), Long.class);
     private static final Field<Long> PROCESSED_ITEMS_COUNT = DSL.field(DSL.name("processed_items_count"), Long.class);
     private static final Field<String> OPERATOR_LEVEL = DSL.field(DSL.name("operator_level"), String.class);
+    private static final Field<String> ORIGINAL_FILE_NAME = DSL.field(DSL.name("original_file_name"), String.class);
     private static final Field<String> REPORT_FILE_NAME = DSL.field(DSL.name("report_file_name"), String.class);
 
     private static final Map<String, Field<?>> SORTABLE_FIELDS = Map.ofEntries(
@@ -56,6 +57,7 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
             Map.entry("requestedItemsCount", REQUESTED_ITEMS_COUNT),
             Map.entry("processedItemsCount", PROCESSED_ITEMS_COUNT),
             Map.entry("operatorLevel", OPERATOR_LEVEL),
+            Map.entry("originalFileName", ORIGINAL_FILE_NAME),
             Map.entry("reportFileName", REPORT_FILE_NAME)
     );
 
@@ -87,6 +89,7 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
                                     REQUESTED_ITEMS_COUNT,
                                     PROCESSED_ITEMS_COUNT,
                                     OPERATOR_LEVEL,
+                                    ORIGINAL_FILE_NAME,
                                     REPORT_FILE_NAME
                             )
                             .from(FILE_PROCESSING_REQUESTS)
@@ -108,6 +111,7 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
                                 REQUESTED_ITEMS_COUNT,
                                 PROCESSED_ITEMS_COUNT,
                                 OPERATOR_LEVEL,
+                                ORIGINAL_FILE_NAME,
                                 REPORT_FILE_NAME
                         )
                         .from(FILE_PROCESSING_REQUESTS)
@@ -174,6 +178,7 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
                 .requestedItemsCount(dbRecord.get(REQUESTED_ITEMS_COUNT))
                 .processedItemsCount(dbRecord.get(PROCESSED_ITEMS_COUNT))
                 .operatorLevel(dbRecord.get(OPERATOR_LEVEL))
+                .originalFileName(dbRecord.get(ORIGINAL_FILE_NAME))
                 .reportFileName(dbRecord.get(REPORT_FILE_NAME))
                 .build();
     }
