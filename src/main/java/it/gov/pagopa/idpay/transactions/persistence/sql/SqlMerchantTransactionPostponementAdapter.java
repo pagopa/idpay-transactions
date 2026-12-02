@@ -12,6 +12,7 @@ import io.r2dbc.spi.ConnectionFactory;
 import it.gov.pagopa.common.web.exception.ClientExceptionNoBody;
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
+import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
 import it.gov.pagopa.idpay.transactions.model.RewardBatch;
 import it.gov.pagopa.idpay.transactions.model.RewardBatchFactory;
 import it.gov.pagopa.idpay.transactions.model.RewardTransaction;
@@ -78,6 +79,7 @@ public class SqlMerchantTransactionPostponementAdapter implements MerchantTransa
                 .then(lockSourceBatch(transactionDslContext, request))
                 .flatMap(source -> lockTransaction(transactionDslContext, request)
                         .flatMap(transaction -> validateSourceBatch(source)
+                                .then(validateTransactionStatus(transaction))
                                 .then(validatePostponeLimit(source, request.initiativeFruitionEndDate()))
                                 .then(lockOrCreateTargetBatch(transactionDslContext, source))
                                 .flatMap(target -> validateTargetBatch(target)
@@ -185,6 +187,17 @@ public class SqlMerchantTransactionPostponementAdapter implements MerchantTransa
             ));
         }
         return Mono.just(source);
+    }
+
+    private static Mono<Void> validateTransactionStatus(RewardTransaction transaction) {
+        if (transaction.getRewardBatchTrxStatus() == RewardBatchTrxStatus.REVOKED) {
+            return Mono.error(new ClientExceptionWithBody(
+                    HttpStatus.BAD_REQUEST,
+                    ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                    REWARD_BATCH_STATUS_MISMATCH
+            ));
+        }
+        return Mono.empty();
     }
 
     private static Mono<RewardBatch> validateTargetBatch(RewardBatch target) {
