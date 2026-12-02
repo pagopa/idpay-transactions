@@ -174,7 +174,7 @@ class FileProcessingRequestServiceImplTest {
     @Test
     void shouldThrowWhenMerchantAndOrganizationRoleCoexist() {
         FileProcessingRequestQuery request = query(
-                "merchant-1", "operator1", "initiative", REQUEST_TYPE, null,
+                "merchant-1", "L2", "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
         );
 
@@ -194,14 +194,14 @@ class FileProcessingRequestServiceImplTest {
     @Test
     void shouldUseDefaultSortAndDirectionWhenMissing() {
         when(fileProcessingRequestPort.findFileProcessingRequests(
-                eq(null), eq("OpErAtOr1"), eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
+                eq(null), eq("l2"), eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
         )).thenReturn(Flux.empty());
         when(fileProcessingRequestPort.countFileProcessingRequests(
-                null, "OpErAtOr1", "initiative", REQUEST_TYPE, null
+                null, "l2", "initiative", REQUEST_TYPE, null
         )).thenReturn(Mono.just(0L));
 
         StepVerifier.create(service.getFileProcessingRequests(query(
-                        null, "OpErAtOr1", "initiative", REQUEST_TYPE, null,
+                        null, "l2", "initiative", REQUEST_TYPE, null,
                         0, 10, null, "unexpected"
                 )))
                 .assertNext(result -> {
@@ -212,7 +212,7 @@ class FileProcessingRequestServiceImplTest {
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(fileProcessingRequestPort, times(1)).findFileProcessingRequests(
-                eq(null), eq("OpErAtOr1"), eq("initiative"), eq(REQUEST_TYPE), eq(null), pageableCaptor.capture()
+                eq(null), eq("l2"), eq("initiative"), eq(REQUEST_TYPE), eq(null), pageableCaptor.capture()
         );
 
         Pageable captured = pageableCaptor.getValue();
@@ -319,7 +319,7 @@ class FileProcessingRequestServiceImplTest {
         when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
                 .thenReturn(Mono.just("run-id"));
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .assertNext(response -> {
                     assertNotNull(response.getId());
                     assertEquals("IN_PROCESS", response.getStatus());
@@ -336,8 +336,35 @@ class FileProcessingRequestServiceImplTest {
         assertEquals("Merchant Biz", stored.getBusinessName());
         assertEquals(1L, stored.getRequestedItemsCount());
         assertEquals(0L, stored.getProcessedItemsCount());
-        assertEquals("operator1", stored.getOperatorLevel());
+        assertEquals("L2", stored.getOperatorLevel());
         assertEquals("my-input.csv", stored.getOriginalFileName());
+    }
+
+    @Test
+    void shouldUploadSemicolonSeparatedCsvAndIgnoreTrailingSeparatorRows() {
+        String csv = "CodiceVoucher;IdTransazione;IdEsercente\n"
+                + "VC1;TRX1;merchant-123\n"
+                + "VC2;TRX2;merchant-123\n"
+                + ";;\n"
+                + ";;\n";
+        FilePart filePart = csvFilePart("my-input.csv", csv);
+
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenReturn(Mono.just(mock(Response.class)));
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.just("run-id"));
+
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
+                .assertNext(response -> assertEquals("IN_PROCESS", response.getStatus()))
+                .verifyComplete();
+
+        ArgumentCaptor<FileProcessingRequest> requestCaptor = ArgumentCaptor.forClass(FileProcessingRequest.class);
+        verify(fileProcessingRequestPort).insertFileProcessingRequest(requestCaptor.capture());
+        assertEquals(2L, requestCaptor.getValue().getRequestedItemsCount());
     }
 
     @Test
@@ -345,7 +372,7 @@ class FileProcessingRequestServiceImplTest {
         FilePart filePart = mock(FilePart.class);
         when(filePart.filename()).thenReturn("input.txt");
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
                     ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
                     assertEquals(FILE_PROCESSING_INVALID_FORMAT, ex.getCode());
@@ -357,7 +384,7 @@ class FileProcessingRequestServiceImplTest {
     void shouldFailWhenHeaderIsInvalid() {
         FilePart filePart = csvFilePart("input.csv", "A,B,C\nVC1,TRX1,merchant-1\n");
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
                     ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
                     assertEquals(FILE_PROCESSING_INVALID_HEADER, ex.getCode());
@@ -369,7 +396,7 @@ class FileProcessingRequestServiceImplTest {
     void shouldFailWhenFileHasNoOperationalRows() {
         FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\n\n");
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
                     ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
                     assertEquals(FILE_PROCESSING_EMPTY_FILE, ex.getCode());
@@ -381,7 +408,7 @@ class FileProcessingRequestServiceImplTest {
     void shouldFailWhenMerchantIdIsInconsistent() {
         FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\nVC2,TRX2,merchant-2\n");
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
                     ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
                     assertEquals(FILE_PROCESSING_INCONSISTENT_MERCHANT_ID, ex.getCode());
@@ -396,7 +423,7 @@ class FileProcessingRequestServiceImplTest {
         when(merchantRestClient.getMerchantDetail("merchant-1", "initiative"))
                 .thenReturn(Mono.empty());
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
                     ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
                     assertEquals(FILE_PROCESSING_MERCHANT_NOT_FOUND, ex.getCode());
@@ -415,7 +442,7 @@ class FileProcessingRequestServiceImplTest {
         );
         FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\nVC2,TRX2,merchant-1\n");
 
-        StepVerifier.create(limitedService.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(limitedService.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
                     ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
                     assertEquals(FILE_PROCESSING_FILE_LIMIT_EXCEEDED, ex.getCode());
@@ -425,7 +452,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldFailWhenUploadRequestTypeIsInvalid() {
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", "WRONG", null))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", "WRONG", null))
                 .expectErrorSatisfies(error -> {
                     ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
                     assertEquals(FILE_PROCESSING_INVALID_REQUEST_TYPE, ex.getCode());
@@ -441,7 +468,7 @@ class FileProcessingRequestServiceImplTest {
         when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
                 .thenReturn(Mono.error(new RuntimeException("blob down")));
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
                     ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
                     assertEquals(FILE_PROCESSING_TECHNICAL_ERROR, ex.getCode());
@@ -460,7 +487,7 @@ class FileProcessingRequestServiceImplTest {
                 .thenReturn(Mono.error(new RuntimeException("db insert error")));
         when(fileProcessingStorageClient.deleteIfExists(anyString())).thenReturn(Mono.just(true));
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectError(ClientExceptionWithBody.class)
                 .verify();
 
@@ -483,7 +510,7 @@ class FileProcessingRequestServiceImplTest {
         when(fileProcessingRequestPort.deleteFileProcessingRequestById("request-id")).thenReturn(Mono.just(1));
         when(fileProcessingStorageClient.deleteIfExists(anyString())).thenReturn(Mono.just(true));
 
-        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectError(ClientExceptionWithBody.class)
                 .verify();
 

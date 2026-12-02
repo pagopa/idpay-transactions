@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_EMPTY_FILE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_FILE_LIMIT_EXCEEDED;
@@ -70,12 +71,14 @@ import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.Exceptio
 @Slf4j
 public class FileProcessingRequestServiceImpl implements FileProcessingRequestService {
 
-    private static final Set<String> ALLOWED_ROLES = Set.of("operator1", "operator2", "operator3", "support");
+    private static final Set<String> ALLOWED_ROLES = Set.of("L2", "L3");
     private static final String DEFAULT_SORT_FIELD = "requestDate";
     private static final String PARTIAL_STATUS = "PARTIAL";
     private static final String IN_PROCESS_STATUS = "IN_PROCESS";
     private static final String SUPPORTED_REQUEST_TYPE = "TRANSACTIONS_REVOKE";
     private static final String EXPECTED_HEADER = "CodiceVoucher,IdTransazione,IdEsercente";
+    private static final String CSV_DELIMITER_COMMA = ",";
+    private static final String CSV_DELIMITER_SEMICOLON = ";";
     private static final int EXPECTED_COLUMNS = 3;
     private static final DateTimeFormatter FILE_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("ddMMyyyy_HHmmssSSS");
     private static final String REQUEST_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/request/%s";
@@ -400,18 +403,26 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             throw badRequest(FILE_PROCESSING_EMPTY_FILE, ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE);
         }
 
-        if (!isExpectedHeader(lines.getFirst())) {
+        String header = normalizeCsvLine(lines.getFirst());
+        String delimiter = detectDelimiter(header);
+
+        if (!isExpectedHeader(header, delimiter)) {
             throw badRequest(FILE_PROCESSING_INVALID_HEADER, ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
         }
 
         long rowCounter = 0;
         String merchantId = null;
-        for (String line : lines.subList(1, lines.size())) {
-            if (line == null || line.isBlank()) {
+        for (String rawLine : lines.subList(1, lines.size())) {
+            if (isLineWithoutData(rawLine)) {
                 continue;
             }
 
-            String[] columns = line.split(",", -1);
+            String line = normalizeCsvLine(rawLine);
+            if (isLineWithoutData(line)) {
+                continue;
+            }
+
+            String[] columns = splitCsvColumns(line, delimiter);
             if (columns.length != EXPECTED_COLUMNS) {
                 throw badRequest(FILE_PROCESSING_INVALID_HEADER, ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
             }
@@ -440,13 +451,12 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         return new CsvValidationResult(rowCounter, merchantId);
     }
 
-    private boolean isExpectedHeader(String rawHeader) {
+    private boolean isExpectedHeader(String rawHeader, String delimiter) {
         if (rawHeader == null) {
             return false;
         }
 
-        String normalized = rawHeader.replace("\uFEFF", "").trim();
-        String[] parts = normalized.split(",", -1);
+        String[] parts = splitCsvColumns(rawHeader, delimiter);
         if (parts.length != EXPECTED_COLUMNS) {
             return false;
         }
@@ -459,8 +469,34 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         return EXPECTED_HEADER.equals(String.join(",", cleanParts));
     }
 
+    private String[] splitCsvColumns(String line, String delimiter) {
+        return line.split(Pattern.quote(delimiter), -1);
+    }
+
+    private String detectDelimiter(String header) {
+        if (header != null && header.contains(CSV_DELIMITER_SEMICOLON) && !header.contains(CSV_DELIMITER_COMMA)) {
+            return CSV_DELIMITER_SEMICOLON;
+        }
+        return CSV_DELIMITER_COMMA;
+    }
+
+    private boolean isLineWithoutData(String line) {
+        return line == null || line.isBlank() || line.trim().matches("^[;,\\s]*$");
+    }
+
+    private String normalizeCsvLine(String rawLine) {
+        if (rawLine == null) {
+            return null;
+        }
+
+        return rawLine
+                .replace("\uFEFF", "")
+                .replaceFirst("[;,\\s]+$", "")
+                .trim();
+    }
+
     private void validateFileExtension(FilePart file) {
-        if (file == null || file.filename() == null || file.filename().isBlank()) {
+        if (file == null || file.filename().isBlank()) {
             throw badRequest(FILE_PROCESSING_INVALID_FORMAT, ERROR_MESSAGE_FILE_PROCESSING_INVALID_FORMAT);
         }
 
