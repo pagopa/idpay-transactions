@@ -14,5 +14,12 @@ public interface FileProcessingRequestService {
             String initiativeId,
             String requestId
     );
+
+    Mono<DownloadFileResponseDTO> downloadReportFile(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestId
+    );
 }
 

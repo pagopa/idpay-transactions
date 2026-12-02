@@ -42,6 +42,7 @@ public final class ExceptionConstants {
         public static final String MERCHANT_ID_REQUIRED = "MERCHANT_ID_REQUIRED";
         public static final String FILE_PROCESSING_REQUEST_NOT_FOUND = "FILE_PROCESSING_REQUEST_NOT_FOUND";
         public static final String FILE_PROCESSING_REQUEST_MISSING_FILENAME = "FILE_PROCESSING_REQUEST_MISSING_FILENAME";
+        public static final String FILE_PROCESSING_REPORT_NOT_FOUND = "FILE_PROCESSING_REPORT_NOT_FOUND";
 
         public static final String ROLE_NOT_ALLOWED_FOR_L1_PROMOTION = "ROLE_NOT_ALLOWED_FOR_L1_PROMOTION";
         public static final String ROLE_NOT_ALLOWED_FOR_L2_PROMOTION = "ROLE_NOT_ALLOWED_FOR_L2_PROMOTION";
@@ -117,5 +118,6 @@ public final class ExceptionConstants {
         public static final String ERROR_MESSAGE_REPORT_TYPE_REQUIRED = "ReportType is mandatory when merchantId is not provided";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND = "File processing request %s not found for initiative %s";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME = "The file processing request %s does not have an associated request file name and cannot be downloaded";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_REPORT_NOT_FOUND = "The file processing request %s does not have an associated report file and cannot be downloaded";
     }
 }

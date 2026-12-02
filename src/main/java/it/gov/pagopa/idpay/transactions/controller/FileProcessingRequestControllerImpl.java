@@ -62,5 +62,19 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
 
         return fileProcessingRequestService.downloadRequestFile(merchantId, organizationRole, initiativeId, requestId);
     }
+
+    @Override
+    public Mono<DownloadFileResponseDTO> downloadReportFile(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestId
+    ) {
+        log.info("[DOWNLOAD_FILE_PROCESSING_REPORT_FILE] Request received for initiative: {}, requestId: {}",
+                Utilities.sanitizeString(initiativeId),
+                Utilities.sanitizeString(requestId));
+
+        return fileProcessingRequestService.downloadReportFile(merchantId, organizationRole, initiativeId, requestId);
+    }
 }
 

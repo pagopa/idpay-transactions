@@ -238,6 +238,42 @@ class FileProcessingRequestServiceImplTest {
                 .verify();
     }
 
+    @Test
+    void shouldReturnDownloadUrlForReportFile() {
+        FileProcessingRequest request = FileProcessingRequest.builder()
+                .id("request-1")
+                .initiativeId("initiative")
+                .reportFileName("errors.csv")
+                .build();
+
+        when(fileProcessingRequestPort.findFileProcessingRequestById(
+                "merchant-1", null, "initiative", "request-1"
+        )).thenReturn(Mono.just(request));
+        when(invoiceStorageClient.getFileSignedUrl("initiative/initiative/file-processing/request-1/report/errors.csv"))
+                .thenReturn(Mono.just("https://signed-report-url"));
+
+        StepVerifier.create(service.downloadReportFile("merchant-1", null, "initiative", "request-1"))
+                .assertNext(result -> assertEquals("https://signed-report-url", result.getUrl()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldThrowWhenReportFileIsNotAvailable() {
+        FileProcessingRequest request = FileProcessingRequest.builder()
+                .id("request-1")
+                .initiativeId("initiative")
+                .reportFileName("  ")
+                .build();
+
+        when(fileProcessingRequestPort.findFileProcessingRequestById(
+                "merchant-1", null, "initiative", "request-1"
+        )).thenReturn(Mono.just(request));
+
+        StepVerifier.create(service.downloadReportFile("merchant-1", null, "initiative", "request-1"))
+                .expectError(ClientExceptionWithBody.class)
+                .verify();
+    }
+
     private static FileProcessingRequestQuery query(
             String merchantId,
             String organizationRole,

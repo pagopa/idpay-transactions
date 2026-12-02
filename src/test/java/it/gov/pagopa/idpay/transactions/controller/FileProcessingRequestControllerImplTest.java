@@ -78,5 +78,25 @@ class FileProcessingRequestControllerImplTest {
         assertSame(expected, result);
         verify(fileProcessingRequestService).downloadRequestFile("merchant-1", null, "initiative", "request-1");
     }
+
+    @Test
+    void shouldDelegateDownloadReportFileToService() {
+        DownloadFileResponseDTO expected = DownloadFileResponseDTO.builder()
+                .url("https://signed-report-url")
+                .build();
+
+        when(fileProcessingRequestService.downloadReportFile("merchant-1", null, "initiative", "request-1"))
+                .thenReturn(Mono.just(expected));
+
+        DownloadFileResponseDTO result = controller.downloadReportFile(
+                "merchant-1",
+                null,
+                "initiative",
+                "request-1"
+        ).block();
+
+        assertSame(expected, result);
+        verify(fileProcessingRequestService).downloadReportFile("merchant-1", null, "initiative", "request-1");
+    }
 }
 

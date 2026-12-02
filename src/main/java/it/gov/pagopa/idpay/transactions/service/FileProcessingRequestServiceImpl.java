@@ -22,11 +22,13 @@ import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.Exceptio
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_REPORT_TYPE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REQUEST_MISSING_FILENAME;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REQUEST_NOT_FOUND;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REPORT_NOT_FOUND;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.REPORT_TYPE_REQUIRED;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REPORT_NOT_FOUND;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_REPORT_TYPE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST;
@@ -42,6 +44,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     private static final String PARTIAL_STATUS = "PARTIAL";
     private static final String SUPPORTED_REQUEST_TYPE = "TRANSACTIONS_REVOKE";
     private static final String REQUEST_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/request/%s";
+    private static final String REPORT_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/report/%s";
 
     private final FileProcessingRequestPort fileProcessingRequestPort;
     private final InvoiceStorageClient invoiceStorageClient;
@@ -138,6 +141,42 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                     }
 
                     String blobPath = String.format(REQUEST_FILE_BLOB_PATH_FORMAT, initiativeId, requestId, requestFileName);
+                    return invoiceStorageClient.getFileSignedUrl(blobPath)
+                            .map(url -> DownloadFileResponseDTO.builder().url(url).build());
+                });
+    }
+
+    @Override
+    public Mono<DownloadFileResponseDTO> downloadReportFile(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestId
+    ) {
+        validateRequestHeaders(merchantId, organizationRole);
+
+        return fileProcessingRequestPort.findFileProcessingRequestById(
+                        merchantId,
+                        organizationRole,
+                        initiativeId,
+                        requestId
+                )
+                .switchIfEmpty(Mono.error(new ClientExceptionWithBody(
+                        HttpStatus.NOT_FOUND,
+                        FILE_PROCESSING_REQUEST_NOT_FOUND,
+                        ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND.formatted(requestId, initiativeId)
+                )))
+                .flatMap(request -> {
+                    String reportFileName = request.getReportFileName();
+                    if (reportFileName == null || reportFileName.isBlank()) {
+                        return Mono.error(new ClientExceptionWithBody(
+                                HttpStatus.NOT_FOUND,
+                                FILE_PROCESSING_REPORT_NOT_FOUND,
+                                ERROR_MESSAGE_FILE_PROCESSING_REPORT_NOT_FOUND.formatted(requestId)
+                        ));
+                    }
+
+                    String blobPath = String.format(REPORT_FILE_BLOB_PATH_FORMAT, initiativeId, requestId, reportFileName);
                     return invoiceStorageClient.getFileSignedUrl(blobPath)
                             .map(url -> DownloadFileResponseDTO.builder().url(url).build());
                 });
