@@ -187,7 +187,8 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
             condition = condition.and(STATUS.eq(status));
         }
         if (notBlank(merchantId)) {
-            condition = condition.and(MERCHANT_ID.eq(merchantId));
+            condition = condition.and(MERCHANT_ID.eq(merchantId))
+                    .and(OPERATOR_LEVEL.isNull());
         }
         if (notBlank(organizationRole)) {
             condition = condition.and(OPERATOR_LEVEL.isNotNull());
@@ -224,7 +225,7 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
                 .<SortField<?>>map(order -> sortableField(order.getProperty(), order.getDirection()))
                 .toList();
 
-        boolean hasId = sort.stream().anyMatch(order -> order.getProperty().equalsIgnoreCase("id"));
+        boolean hasId = sort.stream().anyMatch(order -> order.getProperty().equals("id"));
         return hasId ? fields : appendIdSort(fields);
     }
 
