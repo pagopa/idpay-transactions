@@ -13,6 +13,7 @@ import it.gov.pagopa.common.web.exception.ClientExceptionNoBody;
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
+import it.gov.pagopa.idpay.transactions.enums.SyncTrxStatus;
 import it.gov.pagopa.idpay.transactions.model.RewardBatch;
 import it.gov.pagopa.idpay.transactions.model.RewardBatchFactory;
 import it.gov.pagopa.idpay.transactions.model.RewardTransaction;
@@ -190,7 +191,8 @@ public class SqlMerchantTransactionPostponementAdapter implements MerchantTransa
     }
 
     private static Mono<Void> validateTransactionStatus(RewardTransaction transaction) {
-        if (transaction.getRewardBatchTrxStatus() == RewardBatchTrxStatus.REVOKED) {
+        if (transaction.getRewardBatchTrxStatus() == RewardBatchTrxStatus.REVOKED
+                || SyncTrxStatus.REVOKED.name().equals(transaction.getStatus())) {
             return Mono.error(new ClientExceptionWithBody(
                     HttpStatus.BAD_REQUEST,
                     ExceptionCode.REWARD_BATCH_INVALID_REQUEST,

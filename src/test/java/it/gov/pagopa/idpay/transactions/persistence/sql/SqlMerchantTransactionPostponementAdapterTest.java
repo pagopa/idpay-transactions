@@ -289,7 +289,7 @@ class SqlMerchantTransactionPostponementAdapterTest extends PostgresqlMigrationT
                         insertBatch(SOURCE_BATCH_ID, INITIATIVE_ID, MERCHANT_ID, SOURCE_MONTH,
                                 RewardBatchStatus.CREATED),
                         insertTransaction("revoked", INITIATIVE_ID, MERCHANT_ID, SOURCE_BATCH_ID,
-                                SyncTrxStatus.REVOKED, RewardBatchTrxStatus.REVOKED, 100L)
+                                SyncTrxStatus.REVOKED, RewardBatchTrxStatus.SUSPENDED, 100L)
                 ).then())
                 .verifyComplete();
 
