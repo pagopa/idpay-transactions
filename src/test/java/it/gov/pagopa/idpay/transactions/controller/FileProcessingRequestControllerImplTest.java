@@ -1,5 +1,6 @@
 package it.gov.pagopa.idpay.transactions.controller;
 
+import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestQuery;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestService;
@@ -56,6 +57,26 @@ class FileProcessingRequestControllerImplTest {
 
         assertSame(expected, result);
         verify(fileProcessingRequestService).getFileProcessingRequests(expectedQuery);
+    }
+
+    @Test
+    void shouldDelegateDownloadRequestFileToService() {
+        DownloadFileResponseDTO expected = DownloadFileResponseDTO.builder()
+                .url("https://signed-url")
+                .build();
+
+        when(fileProcessingRequestService.downloadRequestFile("merchant-1", null, "initiative", "request-1"))
+                .thenReturn(Mono.just(expected));
+
+        DownloadFileResponseDTO result = controller.downloadRequestFile(
+                "merchant-1",
+                null,
+                "initiative",
+                "request-1"
+        ).block();
+
+        assertSame(expected, result);
+        verify(fileProcessingRequestService).downloadRequestFile("merchant-1", null, "initiative", "request-1");
     }
 }
 

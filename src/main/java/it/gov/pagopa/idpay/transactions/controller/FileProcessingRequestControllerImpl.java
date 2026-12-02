@@ -1,5 +1,6 @@
 package it.gov.pagopa.idpay.transactions.controller;
 
+import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestQuery;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestService;
@@ -46,6 +47,20 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 direction
         );
         return fileProcessingRequestService.getFileProcessingRequests(query);
+    }
+
+    @Override
+    public Mono<DownloadFileResponseDTO> downloadRequestFile(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestId
+    ) {
+        log.info("[DOWNLOAD_FILE_PROCESSING_REQUEST_FILE] Request received for initiative: {}, requestId: {}",
+                Utilities.sanitizeString(initiativeId),
+                Utilities.sanitizeString(requestId));
+
+        return fileProcessingRequestService.downloadRequestFile(merchantId, organizationRole, initiativeId, requestId);
     }
 }
 

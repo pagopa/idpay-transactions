@@ -1,8 +1,10 @@
 package it.gov.pagopa.idpay.transactions.service;
 
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
+import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
+import it.gov.pagopa.idpay.transactions.storage.InvoiceStorageClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,11 +35,14 @@ class FileProcessingRequestServiceImplTest {
     @Mock
     private FileProcessingRequestPort fileProcessingRequestPort;
 
+    @Mock
+    private InvoiceStorageClient invoiceStorageClient;
+
     private FileProcessingRequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new FileProcessingRequestServiceImpl(fileProcessingRequestPort);
+        service = new FileProcessingRequestServiceImpl(fileProcessingRequestPort, invoiceStorageClient);
     }
 
     @Test
@@ -184,6 +189,53 @@ class FileProcessingRequestServiceImplTest {
         assertEquals(0, captured.getPageNumber());
         assertEquals(10, captured.getPageSize());
         assertEquals(Sort.Direction.DESC, order.getDirection());
+    }
+
+    @Test
+    void shouldReturnDownloadUrlForRequestFile() {
+        FileProcessingRequest request = FileProcessingRequest.builder()
+                .id("request-1")
+                .initiativeId("initiative")
+                .requestFileName("input.csv")
+                .build();
+
+        when(fileProcessingRequestPort.findFileProcessingRequestById(
+                "merchant-1", null, "initiative", "request-1"
+        )).thenReturn(Mono.just(request));
+        when(invoiceStorageClient.getFileSignedUrl("initiative/initiative/file-processing/request-1/request/input.csv"))
+                .thenReturn(Mono.just("https://signed-url"));
+
+        StepVerifier.create(service.downloadRequestFile("merchant-1", null, "initiative", "request-1"))
+                .assertNext(result -> assertEquals("https://signed-url", result.getUrl()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldThrowWhenRequestFileIsNotFound() {
+        when(fileProcessingRequestPort.findFileProcessingRequestById(
+                "merchant-1", null, "initiative", "request-1"
+        )).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.downloadRequestFile("merchant-1", null, "initiative", "request-1"))
+                .expectError(ClientExceptionWithBody.class)
+                .verify();
+    }
+
+    @Test
+    void shouldThrowWhenRequestFileNameIsMissing() {
+        FileProcessingRequest request = FileProcessingRequest.builder()
+                .id("request-1")
+                .initiativeId("initiative")
+                .requestFileName("   ")
+                .build();
+
+        when(fileProcessingRequestPort.findFileProcessingRequestById(
+                "merchant-1", null, "initiative", "request-1"
+        )).thenReturn(Mono.just(request));
+
+        StepVerifier.create(service.downloadRequestFile("merchant-1", null, "initiative", "request-1"))
+                .expectError(ClientExceptionWithBody.class)
+                .verify();
     }
 
     private static FileProcessingRequestQuery query(

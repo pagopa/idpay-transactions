@@ -23,5 +23,12 @@ public interface FileProcessingRequestPort {
             String requestType,
             String status
     );
+
+    Mono<FileProcessingRequest> findFileProcessingRequestById(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestId
+    );
 }
 

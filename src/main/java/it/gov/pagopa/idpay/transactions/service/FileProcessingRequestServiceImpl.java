@@ -1,10 +1,12 @@
 package it.gov.pagopa.idpay.transactions.service;
 
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
+import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
+import it.gov.pagopa.idpay.transactions.storage.InvoiceStorageClient;
 import it.gov.pagopa.idpay.transactions.utils.Utilities;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageImpl;
@@ -18,9 +20,13 @@ import java.util.Set;
 
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_ORGANIZATION_ROLE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_REPORT_TYPE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REQUEST_MISSING_FILENAME;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REQUEST_NOT_FOUND;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.REPORT_TYPE_REQUIRED;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_REPORT_TYPE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST;
@@ -35,11 +41,17 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     private static final String DEFAULT_SORT_FIELD = "requestDate";
     private static final String PARTIAL_STATUS = "PARTIAL";
     private static final String SUPPORTED_REQUEST_TYPE = "TRANSACTIONS_REVOKE";
+    private static final String REQUEST_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/request/%s";
 
     private final FileProcessingRequestPort fileProcessingRequestPort;
+    private final InvoiceStorageClient invoiceStorageClient;
 
-    public FileProcessingRequestServiceImpl(FileProcessingRequestPort fileProcessingRequestPort) {
+    public FileProcessingRequestServiceImpl(
+            FileProcessingRequestPort fileProcessingRequestPort,
+            InvoiceStorageClient invoiceStorageClient
+    ) {
         this.fileProcessingRequestPort = fileProcessingRequestPort;
+        this.invoiceStorageClient = invoiceStorageClient;
     }
 
     @Override
@@ -92,6 +104,42 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                             .totalElements((int) pageResult.getTotalElements())
                             .totalPages(pageResult.getTotalPages())
                             .build();
+                });
+    }
+
+    @Override
+    public Mono<DownloadFileResponseDTO> downloadRequestFile(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestId
+    ) {
+        validateRequestHeaders(merchantId, organizationRole);
+
+        return fileProcessingRequestPort.findFileProcessingRequestById(
+                        merchantId,
+                        organizationRole,
+                        initiativeId,
+                        requestId
+                )
+                .switchIfEmpty(Mono.error(new ClientExceptionWithBody(
+                        HttpStatus.NOT_FOUND,
+                        FILE_PROCESSING_REQUEST_NOT_FOUND,
+                        ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND.formatted(requestId, initiativeId)
+                )))
+                .flatMap(request -> {
+                    String requestFileName = request.getRequestFileName();
+                    if (requestFileName == null || requestFileName.isBlank()) {
+                        return Mono.error(new ClientExceptionWithBody(
+                                HttpStatus.INTERNAL_SERVER_ERROR,
+                                FILE_PROCESSING_REQUEST_MISSING_FILENAME,
+                                ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME.formatted(requestId)
+                        ));
+                    }
+
+                    String blobPath = String.format(REQUEST_FILE_BLOB_PATH_FORMAT, initiativeId, requestId, requestFileName);
+                    return invoiceStorageClient.getFileSignedUrl(blobPath)
+                            .map(url -> DownloadFileResponseDTO.builder().url(url).build());
                 });
     }
 

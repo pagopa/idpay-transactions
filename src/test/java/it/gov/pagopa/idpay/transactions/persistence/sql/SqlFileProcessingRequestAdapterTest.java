@@ -116,6 +116,31 @@ class SqlFileProcessingRequestAdapterTest {
         assertTrue(sql.contains("merchant_id = ?"));
     }
 
+    @Test
+    void findFileProcessingRequestByIdUsesScopeAndRequestId() {
+        RecordingProvider provider = new RecordingProvider((dsl, ignored) -> new MockResult[]{singleRowResult(dsl)});
+        SqlFileProcessingRequestAdapter adapter = new SqlFileProcessingRequestAdapter(dslContext(provider));
+
+        StepVerifier.create(adapter.findFileProcessingRequestById(
+                        "MRC0001",
+                        null,
+                        "INITIATIVE_REVOKE_01",
+                        "id-1"
+                ))
+                .assertNext(row -> {
+                    assertEquals("id-1", row.getId());
+                    assertEquals("input.csv", row.getRequestFileName());
+                })
+                .verifyComplete();
+
+        String sql = provider.firstSql();
+        assertTrue(sql.contains("from file_processing_requests"));
+        assertTrue(sql.contains("initiative_id = ?"));
+        assertTrue(sql.contains("merchant_id = ?"));
+        assertTrue(sql.contains("id = ?"));
+        assertTrue(sql.contains("limit") || sql.contains("fetch next"), sql);
+    }
+
     private static DSLContext dslContext(MockDataProvider provider) {
         return DSL.using(new MockConnection(provider), SQLDialect.POSTGRES);
     }

@@ -136,6 +136,38 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
                 .map(result -> result.value1().longValue());
     }
 
+    @Override
+    public Mono<FileProcessingRequest> findFileProcessingRequestById(
+            String merchantId,
+            String organizationRole,
+            String initiativeId,
+            String requestId
+    ) {
+        Condition condition = combinedCondition(merchantId, organizationRole, initiativeId, null, null)
+                .and(ID.eq(requestId));
+
+        return Mono.from(dslContext.select(
+                                ID,
+                                REQUEST_TYPE,
+                                INITIATIVE_ID,
+                                STATUS,
+                                REQUEST_FILE_NAME,
+                                REQUEST_DATE,
+                                ELABORATION_DATE,
+                                MERCHANT_ID,
+                                BUSINESS_NAME,
+                                REQUESTED_ITEMS_COUNT,
+                                PROCESSED_ITEMS_COUNT,
+                                OPERATOR_LEVEL,
+                                ORIGINAL_FILE_NAME,
+                                REPORT_FILE_NAME
+                        )
+                        .from(FILE_PROCESSING_REQUESTS)
+                        .where(condition)
+                        .limit(1))
+                .map(this::toModel);
+    }
+
     private Condition combinedCondition(
             String merchantId,
             String organizationRole,
