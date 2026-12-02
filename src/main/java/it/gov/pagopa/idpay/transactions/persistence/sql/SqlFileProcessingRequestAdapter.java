@@ -168,6 +168,49 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
                 .map(this::toModel);
     }
 
+    @Override
+    public Mono<FileProcessingRequest> insertFileProcessingRequest(FileProcessingRequest request) {
+        return Mono.from(dslContext.insertInto(FILE_PROCESSING_REQUESTS)
+                        .set(ID, request.getId())
+                        .set(REQUEST_TYPE, request.getRequestType())
+                        .set(INITIATIVE_ID, request.getInitiativeId())
+                        .set(STATUS, request.getStatus())
+                        .set(REQUEST_FILE_NAME, request.getRequestFileName())
+                        .set(REQUEST_DATE, request.getRequestDate())
+                        .set(ELABORATION_DATE, request.getElaborationDate())
+                        .set(MERCHANT_ID, request.getMerchantId())
+                        .set(BUSINESS_NAME, request.getBusinessName())
+                        .set(REQUESTED_ITEMS_COUNT, request.getRequestedItemsCount())
+                        .set(PROCESSED_ITEMS_COUNT, request.getProcessedItemsCount())
+                        .set(OPERATOR_LEVEL, request.getOperatorLevel())
+                        .set(ORIGINAL_FILE_NAME, request.getOriginalFileName())
+                        .set(REPORT_FILE_NAME, request.getReportFileName())
+                        .returning(
+                                ID,
+                                REQUEST_TYPE,
+                                INITIATIVE_ID,
+                                STATUS,
+                                REQUEST_FILE_NAME,
+                                REQUEST_DATE,
+                                ELABORATION_DATE,
+                                MERCHANT_ID,
+                                BUSINESS_NAME,
+                                REQUESTED_ITEMS_COUNT,
+                                PROCESSED_ITEMS_COUNT,
+                                OPERATOR_LEVEL,
+                                ORIGINAL_FILE_NAME,
+                                REPORT_FILE_NAME
+                        ))
+                .map(this::toModel);
+    }
+
+    @Override
+    public Mono<Integer> deleteFileProcessingRequestById(String requestId) {
+        return Mono.from(dslContext.deleteFrom(FILE_PROCESSING_REQUESTS)
+                        .where(ID.eq(requestId)))
+                .map(rows -> rows);
+    }
+
     private Condition combinedCondition(
             String merchantId,
             String organizationRole,

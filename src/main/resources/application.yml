@@ -228,9 +228,12 @@ app:
     pipeline-user-details-report-name: ${DATA_FACTORY_USER_DETAILS_REPORT_PIPELINE_NAME:idpay_user_details_report}
     pipeline-reward-batch-csv-name: ${DATA_FACTORY_REWARD_BATCH_CSV_PIPELINE_NAME:idpay_reward_batch_csv}
     pipeline-merchant-batch-csv-name: ${DATA_FACTORY_MERCHANT_BATCH_CSV_PIPELINE_NAME:idpay_merchant_batch_csv}
+    pipeline-file-processing-name: ${DATA_FACTORY_FILE_PROCESSING_PIPELINE_NAME:}
     max-retries: ${DATA_FACTORY_RUN_PIPELINE_MAX_RETRIES:3}
     tenant-id: ${DATA_FACTORY_TENANT_ID:}
     subscription-id: ${DATA_FACTORY_SUBSCRIPTION_ID:}
+  file-processing:
+    max-rows: ${FILE_PROCESSING_MAX_ROWS:10000}
   period-length-transactions-report: ${PERIOD_LENGTH_TRANSACTIONS_REPORT:}
   initiative:
     base-url: ${IDPAY_INITIATIVE_BASE_URL:}

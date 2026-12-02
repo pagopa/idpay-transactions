@@ -30,5 +30,9 @@ public interface FileProcessingRequestPort {
             String initiativeId,
             String requestId
     );
+
+    Mono<FileProcessingRequest> insertFileProcessingRequest(FileProcessingRequest request);
+
+    Mono<Integer> deleteFileProcessingRequestById(String requestId);
 }
 

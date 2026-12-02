@@ -43,6 +43,14 @@ public final class ExceptionConstants {
         public static final String FILE_PROCESSING_REQUEST_NOT_FOUND = "FILE_PROCESSING_REQUEST_NOT_FOUND";
         public static final String FILE_PROCESSING_REQUEST_MISSING_FILENAME = "FILE_PROCESSING_REQUEST_MISSING_FILENAME";
         public static final String FILE_PROCESSING_REPORT_NOT_FOUND = "FILE_PROCESSING_REPORT_NOT_FOUND";
+        public static final String FILE_PROCESSING_INVALID_FORMAT = "FILE_PROCESSING_INVALID_FORMAT";
+        public static final String FILE_PROCESSING_EMPTY_FILE = "FILE_PROCESSING_EMPTY_FILE";
+        public static final String FILE_PROCESSING_INVALID_HEADER = "FILE_PROCESSING_INVALID_HEADER";
+        public static final String FILE_PROCESSING_FILE_LIMIT_EXCEEDED = "FILE_PROCESSING_FILE_LIMIT_EXCEEDED";
+        public static final String FILE_PROCESSING_INCONSISTENT_MERCHANT_ID = "FILE_PROCESSING_INCONSISTENT_MERCHANT_ID";
+        public static final String FILE_PROCESSING_MERCHANT_NOT_FOUND = "FILE_PROCESSING_MERCHANT_NOT_FOUND";
+        public static final String FILE_PROCESSING_INVALID_REQUEST_TYPE = "FILE_PROCESSING_INVALID_REQUEST_TYPE";
+        public static final String FILE_PROCESSING_TECHNICAL_ERROR = "FILE_PROCESSING_TECHNICAL_ERROR";
 
         public static final String ROLE_NOT_ALLOWED_FOR_L1_PROMOTION = "ROLE_NOT_ALLOWED_FOR_L1_PROMOTION";
         public static final String ROLE_NOT_ALLOWED_FOR_L2_PROMOTION = "ROLE_NOT_ALLOWED_FOR_L2_PROMOTION";
@@ -119,5 +127,13 @@ public final class ExceptionConstants {
         public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND = "File processing request %s not found for initiative %s";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME = "The file processing request %s does not have an associated request file name and cannot be downloaded";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_REPORT_NOT_FOUND = "The file processing request %s does not have an associated report file and cannot be downloaded";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_FORMAT = "Il file deve essere in formato CSV";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE = "Il file caricato e' vuoto";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER = "L'intestazione del file non e' coerente al template";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_FILE_LIMIT_EXCEEDED = "Il file supera la dimensione o il numero di righe massimo consentito";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID = "Il merchantId deve essere uguale in tutte le righe del file";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND = "Il merchantId indicato nel file non corrisponde a un esercente esistente";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST_TYPE = "Il tipo di richiesta non e' valido";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_TECHNICAL_ERROR = "Si e' verificato un problema tecnico. Riprova piu' tardi";
     }
 }

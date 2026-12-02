@@ -2,6 +2,7 @@ package it.gov.pagopa.idpay.transactions.controller;
 
 import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
+import it.gov.pagopa.idpay.transactions.dto.FileProcessingUploadResponseDTO;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestQuery;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestService;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.codec.multipart.FilePart;
 import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -97,6 +99,29 @@ class FileProcessingRequestControllerImplTest {
 
         assertSame(expected, result);
         verify(fileProcessingRequestService).downloadReportFile("merchant-1", null, "initiative", "request-1");
+    }
+
+    @Test
+    void shouldDelegateUploadToService() {
+        FilePart filePart = org.mockito.Mockito.mock(FilePart.class);
+        FileProcessingUploadResponseDTO expected = FileProcessingUploadResponseDTO.builder()
+                .id("request-id")
+                .status("IN_PROCESS")
+                .requestFileName("Decadute_01012026_101112123.csv")
+                .build();
+
+        when(fileProcessingRequestService.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .thenReturn(Mono.just(expected));
+
+        FileProcessingUploadResponseDTO result = controller.uploadFileProcessingRequest(
+                "operator1",
+                "initiative",
+                REQUEST_TYPE,
+                filePart
+        ).block();
+
+        assertSame(expected, result);
+        verify(fileProcessingRequestService).uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart);
     }
 }
 

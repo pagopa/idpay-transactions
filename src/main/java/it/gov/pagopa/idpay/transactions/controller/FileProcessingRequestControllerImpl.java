@@ -2,10 +2,12 @@ package it.gov.pagopa.idpay.transactions.controller;
 
 import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
+import it.gov.pagopa.idpay.transactions.dto.FileProcessingUploadResponseDTO;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestQuery;
 import it.gov.pagopa.idpay.transactions.service.FileProcessingRequestService;
 import it.gov.pagopa.idpay.transactions.utils.Utilities;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
@@ -75,6 +77,20 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 Utilities.sanitizeString(requestId));
 
         return fileProcessingRequestService.downloadReportFile(merchantId, organizationRole, initiativeId, requestId);
+    }
+
+    @Override
+    public Mono<FileProcessingUploadResponseDTO> uploadFileProcessingRequest(
+            String organizationRole,
+            String initiativeId,
+            String requestType,
+            FilePart file
+    ) {
+        log.info("[UPLOAD_FILE_PROCESSING_REQUEST] Request received for initiative: {}, requestType: {}",
+                Utilities.sanitizeString(initiativeId),
+                Utilities.sanitizeString(requestType));
+
+        return fileProcessingRequestService.uploadFileProcessingRequest(organizationRole, initiativeId, requestType, file);
     }
 }
 

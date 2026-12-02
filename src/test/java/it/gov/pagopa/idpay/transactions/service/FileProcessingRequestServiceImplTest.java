@@ -1,6 +1,12 @@
 package it.gov.pagopa.idpay.transactions.service;
 
+import com.azure.core.http.rest.Response;
+import com.azure.storage.blob.models.BlockBlobItem;
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
+import it.gov.pagopa.idpay.transactions.connector.rest.MerchantRestClient;
+import it.gov.pagopa.idpay.transactions.connector.rest.dto.MerchantDetailDTO;
+import it.gov.pagopa.idpay.transactions.data.factory.FileProcessingPipelineService;
+import it.gov.pagopa.idpay.transactions.dto.FileProcessingUploadResponseDTO;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
 import it.gov.pagopa.idpay.transactions.storage.FileProcessingStorageClient;
@@ -10,19 +16,33 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.codec.multipart.FilePart;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.io.InputStream;
 import java.time.LocalDateTime;
 
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_EMPTY_FILE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_FILE_LIMIT_EXCEEDED;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INCONSISTENT_MERCHANT_ID;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_FORMAT;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_HEADER;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_MERCHANT_NOT_FOUND;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class FileProcessingRequestServiceImplTest {
@@ -35,11 +55,23 @@ class FileProcessingRequestServiceImplTest {
     @Mock
     private FileProcessingStorageClient fileProcessingStorageClient;
 
+    @Mock
+    private MerchantRestClient merchantRestClient;
+
+    @Mock
+    private FileProcessingPipelineService fileProcessingPipelineService;
+
     private FileProcessingRequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new FileProcessingRequestServiceImpl(fileProcessingRequestPort, fileProcessingStorageClient);
+        service = new FileProcessingRequestServiceImpl(
+                fileProcessingRequestPort,
+                fileProcessingStorageClient,
+                merchantRestClient,
+                fileProcessingPipelineService,
+                10_000
+        );
     }
 
     @Test
@@ -271,6 +303,124 @@ class FileProcessingRequestServiceImplTest {
                 .verify();
     }
 
+    @Test
+    void shouldUploadCsvAndCreateRequest() {
+        String csv = "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n";
+        FilePart filePart = csvFilePart("my-input.csv", csv);
+
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenReturn(Mono.just(mock(Response.class)));
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.just("run-id"));
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .assertNext(response -> {
+                    assertNotNull(response.getId());
+                    assertEquals("IN_PROCESS", response.getStatus());
+                    assertNotNull(response.getRequestDate());
+                    org.junit.jupiter.api.Assertions.assertTrue(response.getRequestFileName().startsWith("Decadute_"));
+                    org.junit.jupiter.api.Assertions.assertTrue(response.getRequestFileName().endsWith(".csv"));
+                })
+                .verifyComplete();
+
+        ArgumentCaptor<FileProcessingRequest> requestCaptor = ArgumentCaptor.forClass(FileProcessingRequest.class);
+        verify(fileProcessingRequestPort).insertFileProcessingRequest(requestCaptor.capture());
+        FileProcessingRequest stored = requestCaptor.getValue();
+        assertEquals("merchant-123", stored.getMerchantId());
+        assertEquals("Merchant Biz", stored.getBusinessName());
+        assertEquals(1L, stored.getRequestedItemsCount());
+        assertEquals(0L, stored.getProcessedItemsCount());
+        assertEquals("operator1", stored.getOperatorLevel());
+        assertEquals("my-input.csv", stored.getOriginalFileName());
+    }
+
+    @Test
+    void shouldFailWhenFileFormatIsNotCsv() {
+        FilePart filePart = mock(FilePart.class);
+        when(filePart.filename()).thenReturn("input.txt");
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    assertEquals(FILE_PROCESSING_INVALID_FORMAT, ex.getCode());
+                })
+                .verify();
+    }
+
+    @Test
+    void shouldFailWhenHeaderIsInvalid() {
+        FilePart filePart = csvFilePart("input.csv", "A,B,C\nVC1,TRX1,merchant-1\n");
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    assertEquals(FILE_PROCESSING_INVALID_HEADER, ex.getCode());
+                })
+                .verify();
+    }
+
+    @Test
+    void shouldFailWhenFileHasNoOperationalRows() {
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\n\n");
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    assertEquals(FILE_PROCESSING_EMPTY_FILE, ex.getCode());
+                })
+                .verify();
+    }
+
+    @Test
+    void shouldFailWhenMerchantIdIsInconsistent() {
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\nVC2,TRX2,merchant-2\n");
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    assertEquals(FILE_PROCESSING_INCONSISTENT_MERCHANT_ID, ex.getCode());
+                })
+                .verify();
+    }
+
+    @Test
+    void shouldFailWhenMerchantIsNotFound() {
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\n");
+
+        when(merchantRestClient.getMerchantDetail("merchant-1", "initiative"))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    assertEquals(FILE_PROCESSING_MERCHANT_NOT_FOUND, ex.getCode());
+                })
+                .verify();
+    }
+
+    @Test
+    void shouldFailWhenFileExceedsMaxRows() {
+        FileProcessingRequestServiceImpl limitedService = new FileProcessingRequestServiceImpl(
+                fileProcessingRequestPort,
+                fileProcessingStorageClient,
+                merchantRestClient,
+                fileProcessingPipelineService,
+                1
+        );
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\nVC2,TRX2,merchant-1\n");
+
+        StepVerifier.create(limitedService.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    assertEquals(FILE_PROCESSING_FILE_LIMIT_EXCEEDED, ex.getCode());
+                })
+                .verify();
+    }
+
     private static FileProcessingRequestQuery query(
             String merchantId,
             String organizationRole,
@@ -293,6 +443,13 @@ class FileProcessingRequestServiceImplTest {
                 sort,
                 direction
         );
+    }
+
+    private static FilePart csvFilePart(String filename, String content) {
+        FilePart filePart = mock(FilePart.class);
+        when(filePart.filename()).thenReturn(filename);
+        when(filePart.content()).thenReturn(Flux.just(new DefaultDataBufferFactory().wrap(content.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+        return filePart;
     }
 }
 

@@ -1,36 +1,67 @@
 package it.gov.pagopa.idpay.transactions.service;
 
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
+import it.gov.pagopa.idpay.transactions.connector.rest.MerchantRestClient;
+import it.gov.pagopa.idpay.transactions.connector.rest.dto.MerchantDetailDTO;
+import it.gov.pagopa.idpay.transactions.data.factory.FileProcessingPipelineService;
 import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
+import it.gov.pagopa.idpay.transactions.dto.FileProcessingUploadResponseDTO;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
 import it.gov.pagopa.idpay.transactions.storage.FileProcessingStorageClient;
 import it.gov.pagopa.idpay.transactions.utils.Utilities;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Service;
+import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_ORGANIZATION_ROLE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_REPORT_TYPE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_EMPTY_FILE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_FILE_LIMIT_EXCEEDED;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INCONSISTENT_MERCHANT_ID;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_FORMAT;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_HEADER;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_REQUEST_TYPE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_MERCHANT_NOT_FOUND;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REQUEST_MISSING_FILENAME;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REQUEST_NOT_FOUND;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REPORT_NOT_FOUND;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_TECHNICAL_ERROR;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_ORGANIZATION_ROLE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_REPORT_TYPE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.REPORT_TYPE_REQUIRED;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_FILE_LIMIT_EXCEEDED;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_INVALID_FORMAT;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST_TYPE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REPORT_NOT_FOUND;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_REPORT_TYPE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_TECHNICAL_ERROR;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_REPORT_TYPE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_REPORT_TYPE_REQUIRED;
@@ -42,19 +73,32 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     private static final Set<String> ALLOWED_ROLES = Set.of("operator1", "operator2", "operator3", "support");
     private static final String DEFAULT_SORT_FIELD = "requestDate";
     private static final String PARTIAL_STATUS = "PARTIAL";
+    private static final String IN_PROCESS_STATUS = "IN_PROCESS";
     private static final String SUPPORTED_REQUEST_TYPE = "TRANSACTIONS_REVOKE";
+    private static final String EXPECTED_HEADER = "CodiceVoucher,IdTransazione,IdEsercente";
+    private static final int EXPECTED_COLUMNS = 3;
+    private static final DateTimeFormatter FILE_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("ddMMyyyy_HHmmssSSS");
     private static final String REQUEST_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/request/%s";
     private static final String REPORT_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/report/%s";
 
     private final FileProcessingRequestPort fileProcessingRequestPort;
     private final FileProcessingStorageClient fileProcessingStorageClient;
+    private final MerchantRestClient merchantRestClient;
+    private final FileProcessingPipelineService fileProcessingPipelineService;
+    private final int fileMaxRows;
 
     public FileProcessingRequestServiceImpl(
             FileProcessingRequestPort fileProcessingRequestPort,
-            FileProcessingStorageClient fileProcessingStorageClient
+            FileProcessingStorageClient fileProcessingStorageClient,
+            MerchantRestClient merchantRestClient,
+            FileProcessingPipelineService fileProcessingPipelineService,
+            @Value("${app.file-processing.max-rows:10000}") int fileMaxRows
     ) {
         this.fileProcessingRequestPort = fileProcessingRequestPort;
         this.fileProcessingStorageClient = fileProcessingStorageClient;
+        this.merchantRestClient = merchantRestClient;
+        this.fileProcessingPipelineService = fileProcessingPipelineService;
+        this.fileMaxRows = fileMaxRows;
     }
 
     @Override
@@ -189,6 +233,38 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                 });
     }
 
+    @Override
+    public Mono<FileProcessingUploadResponseDTO> uploadFileProcessingRequest(
+            String organizationRole,
+            String initiativeId,
+            String requestType,
+            FilePart file
+    ) {
+        return Mono.defer(() -> {
+                    validateOrganizationRole(organizationRole);
+                    validateUploadRequestType(requestType);
+                    validateFileExtension(file);
+
+                    String originalFileName = file.filename();
+                    return readFileBytes(file)
+                            .flatMap(bytes -> {
+                                CsvValidationResult csvValidationResult = validateCsv(bytes);
+                                return loadMerchant(csvValidationResult.merchantId(), initiativeId)
+                                        .flatMap(merchantDetail -> persistAndTrigger(
+                                                initiativeId,
+                                                organizationRole,
+                                                requestType,
+                                                originalFileName,
+                                                csvValidationResult.rows(),
+                                                csvValidationResult.merchantId(),
+                                                merchantDetail.getBusinessName(),
+                                                bytes
+                                        ));
+                            });
+                })
+                .onErrorMap(this::toUploadException);
+    }
+
     private FileProcessingRequestDTO toDTO(FileProcessingRequest request) {
         String reportFileName = PARTIAL_STATUS.equalsIgnoreCase(request.getStatus())
                 ? request.getReportFileName()
@@ -241,5 +317,195 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             );
         }
     }
-}
 
+    private Mono<FileProcessingUploadResponseDTO> persistAndTrigger(
+            String initiativeId,
+            String organizationRole,
+            String requestType,
+            String originalFileName,
+            long requestedItemsCount,
+            String merchantId,
+            String businessName,
+            byte[] content
+    ) {
+        String requestId = UUID.randomUUID().toString();
+        LocalDateTime requestDate = LocalDateTime.now();
+        String requestFileName = "Decadute_" + FILE_NAME_DATE_FORMAT.format(requestDate) + ".csv";
+        String blobPath = String.format(REQUEST_FILE_BLOB_PATH_FORMAT, initiativeId, requestId, requestFileName);
+
+        FileProcessingRequest request = FileProcessingRequest.builder()
+                .id(requestId)
+                .requestType(requestType)
+                .initiativeId(initiativeId)
+                .status(IN_PROCESS_STATUS)
+                .requestFileName(requestFileName)
+                .requestDate(requestDate)
+                .merchantId(merchantId)
+                .businessName(businessName)
+                .requestedItemsCount(requestedItemsCount)
+                .processedItemsCount(0L)
+                .operatorLevel(organizationRole)
+                .originalFileName(originalFileName)
+                .build();
+
+        return fileProcessingStorageClient.upload(new ByteArrayInputStream(content), blobPath, "text/csv")
+                .then(fileProcessingRequestPort.insertFileProcessingRequest(request)
+                        .onErrorResume(error -> rollbackBlob(blobPath).then(Mono.error(error))))
+                .flatMap(saved -> fileProcessingPipelineService.triggerFileProcessingPipeline(saved)
+                        .thenReturn(saved)
+                        .onErrorResume(error -> rollbackAfterPipelineFailure(saved.getId(), blobPath, error)))
+                .map(saved -> FileProcessingUploadResponseDTO.builder()
+                        .id(saved.getId())
+                        .status(saved.getStatus())
+                        .requestFileName(saved.getRequestFileName())
+                        .requestDate(saved.getRequestDate())
+                        .build());
+    }
+
+    private Mono<FileProcessingRequest> rollbackAfterPipelineFailure(String requestId, String blobPath, Throwable cause) {
+        return fileProcessingRequestPort.deleteFileProcessingRequestById(requestId)
+                .onErrorResume(deleteError -> {
+                    log.warn("[UPLOAD_FILE_PROCESSING_REQUEST] Could not rollback DB row {}", Utilities.sanitizeString(requestId), deleteError);
+                    return Mono.empty();
+                })
+                .then(rollbackBlob(blobPath))
+                .then(Mono.error(cause));
+    }
+
+    private Mono<Boolean> rollbackBlob(String blobPath) {
+        return fileProcessingStorageClient.deleteIfExists(blobPath)
+                .onErrorResume(deleteError -> {
+                    log.warn("[UPLOAD_FILE_PROCESSING_REQUEST] Could not rollback blob {}", Utilities.sanitizeString(blobPath), deleteError);
+                    return Mono.just(false);
+                });
+    }
+
+    private Mono<byte[]> readFileBytes(FilePart file) {
+        return DataBufferUtils.join(file.content())
+                .map(buffer -> {
+                    try {
+                        byte[] bytes = new byte[buffer.readableByteCount()];
+                        buffer.read(bytes);
+                        return bytes;
+                    } finally {
+                        DataBufferUtils.release(buffer);
+                    }
+                });
+    }
+
+    private CsvValidationResult validateCsv(byte[] content) {
+        String csv = new String(content, StandardCharsets.UTF_8);
+        List<String> lines = csv.lines().toList();
+        if (lines.isEmpty()) {
+            throw badRequest(FILE_PROCESSING_EMPTY_FILE, ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE);
+        }
+
+        if (!isExpectedHeader(lines.getFirst())) {
+            throw badRequest(FILE_PROCESSING_INVALID_HEADER, ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
+        }
+
+        long rowCounter = 0;
+        String merchantId = null;
+        for (String line : lines.subList(1, lines.size())) {
+            if (line == null || line.isBlank()) {
+                continue;
+            }
+
+            String[] columns = line.split(",", -1);
+            if (columns.length != EXPECTED_COLUMNS) {
+                throw badRequest(FILE_PROCESSING_INVALID_HEADER, ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
+            }
+
+            String lineMerchantId = columns[2].trim();
+            if (lineMerchantId.isBlank()) {
+                throw badRequest(FILE_PROCESSING_INCONSISTENT_MERCHANT_ID, ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID);
+            }
+
+            if (merchantId == null) {
+                merchantId = lineMerchantId;
+            } else if (!merchantId.equals(lineMerchantId)) {
+                throw badRequest(FILE_PROCESSING_INCONSISTENT_MERCHANT_ID, ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID);
+            }
+
+            rowCounter++;
+            if (rowCounter > fileMaxRows) {
+                throw badRequest(FILE_PROCESSING_FILE_LIMIT_EXCEEDED, ERROR_MESSAGE_FILE_PROCESSING_FILE_LIMIT_EXCEEDED);
+            }
+        }
+
+        if (rowCounter == 0) {
+            throw badRequest(FILE_PROCESSING_EMPTY_FILE, ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE);
+        }
+
+        return new CsvValidationResult(rowCounter, merchantId);
+    }
+
+    private boolean isExpectedHeader(String rawHeader) {
+        if (rawHeader == null) {
+            return false;
+        }
+
+        String normalized = rawHeader.replace("\uFEFF", "").trim();
+        String[] parts = normalized.split(",", -1);
+        if (parts.length != EXPECTED_COLUMNS) {
+            return false;
+        }
+
+        List<String> cleanParts = new ArrayList<>(EXPECTED_COLUMNS);
+        for (String part : parts) {
+            cleanParts.add(part.trim());
+        }
+
+        return EXPECTED_HEADER.equals(String.join(",", cleanParts));
+    }
+
+    private void validateFileExtension(FilePart file) {
+        if (file == null || file.filename() == null || file.filename().isBlank()) {
+            throw badRequest(FILE_PROCESSING_INVALID_FORMAT, ERROR_MESSAGE_FILE_PROCESSING_INVALID_FORMAT);
+        }
+
+        if (!file.filename().toLowerCase().endsWith(".csv")) {
+            throw badRequest(FILE_PROCESSING_INVALID_FORMAT, ERROR_MESSAGE_FILE_PROCESSING_INVALID_FORMAT);
+        }
+    }
+
+    private void validateUploadRequestType(String requestType) {
+        if (requestType == null || requestType.isBlank() || !SUPPORTED_REQUEST_TYPE.equalsIgnoreCase(requestType)) {
+            throw badRequest(FILE_PROCESSING_INVALID_REQUEST_TYPE, ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST_TYPE);
+        }
+    }
+
+    private void validateOrganizationRole(String organizationRole) {
+        if (organizationRole == null || organizationRole.isBlank()
+                || ALLOWED_ROLES.stream().noneMatch(role -> role.equalsIgnoreCase(organizationRole))) {
+            throw badRequest(INVALID_ORGANIZATION_ROLE, ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE);
+        }
+    }
+
+    private Mono<MerchantDetailDTO> loadMerchant(String merchantId, String initiativeId) {
+        return merchantRestClient.getMerchantDetail(merchantId, initiativeId)
+                .switchIfEmpty(Mono.error(badRequest(FILE_PROCESSING_MERCHANT_NOT_FOUND, ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND)))
+                .onErrorResume(throwable -> Mono.error(badRequest(FILE_PROCESSING_MERCHANT_NOT_FOUND, ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND)));
+    }
+
+    private Throwable toUploadException(Throwable throwable) {
+        Throwable unwrapped = Exceptions.unwrap(throwable);
+        if (unwrapped instanceof ClientExceptionWithBody) {
+            return unwrapped;
+        }
+
+        return new ClientExceptionWithBody(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                FILE_PROCESSING_TECHNICAL_ERROR,
+                ERROR_MESSAGE_FILE_PROCESSING_TECHNICAL_ERROR,
+                unwrapped
+        );
+    }
+
+    private ClientExceptionWithBody badRequest(String code, String message) {
+        return new ClientExceptionWithBody(HttpStatus.BAD_REQUEST, code, message);
+    }
+
+    private record CsvValidationResult(long rows, String merchantId) {
+    }
+}
