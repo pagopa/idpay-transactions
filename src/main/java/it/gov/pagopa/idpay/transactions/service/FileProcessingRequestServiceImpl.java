@@ -79,6 +79,13 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
         Sort.Direction sortDirection = Sort.Direction.fromOptionalString(query.direction()).orElse(Sort.Direction.DESC);
         String sortField = (query.sort() == null || query.sort().isBlank()) ? DEFAULT_SORT_FIELD : query.sort();
+        if (query.page() < 0 || query.size() < 1) {
+            throw new ClientExceptionWithBody(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_REQUEST",
+                    "page must be non-negative and size must be greater than zero"
+            );
+        }
         PageRequest pageable = PageRequest.of(query.page(), query.size(), Sort.by(sortDirection, sortField));
 
         return fileProcessingRequestPort.findFileProcessingRequests(
