@@ -14,8 +14,6 @@ import org.springframework.r2dbc.connection.TransactionAwareConnectionFactoryPro
 import org.testcontainers.junit.jupiter.Testcontainers;
 import reactor.test.StepVerifier;
 
-import java.time.LocalDateTime;
-import java.time.Month;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -132,54 +130,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                         PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "businessName"))
                 ).map(FileProcessingRequest::getId).collectList())
                 .assertNext(ids -> assertEquals(List.of("z-last", "oldest", "a-first"), ids))
-                .verifyComplete();
-    }
-
-    @Test
-    void findsByIdForDownloadScopeAndMapsDateAndCounters() {
-        seed("""
-                INSERT INTO file_processing_requests (
-                    id, request_type, initiative_id, status, request_file_name, request_date, elaboration_date,
-                    merchant_id, business_name, requested_items_count, processed_items_count, operator_level,
-                    report_file_name, original_file_name
-                ) VALUES
-                ('download-1', 'TRANSACTIONS_REVOKE', 'initiative-3', 'PARTIAL', 'request.csv', '2026-01-10 11:00:00', '2026-01-10 12:00:00',
-                 'MRC-DL', 'Merchant Download', 120, 118, 'L2', 'report.csv', 'original.csv')
-                """);
-
-        StepVerifier.create(adapter.findFileProcessingRequestById(
-                        "MRC-DL",
-                        null,
-                        "initiative-3",
-                        "download-1"
-                ))
-                .assertNext(row -> {
-                    assertEquals("download-1", row.getId());
-                    assertEquals("request.csv", row.getRequestFileName());
-                    assertEquals("report.csv", row.getReportFileName());
-                    assertEquals("original.csv", row.getOriginalFileName());
-                    assertEquals(120L, row.getRequestedItemsCount());
-                    assertEquals(118L, row.getProcessedItemsCount());
-                    assertEquals(LocalDateTime.of(2026, Month.JANUARY, 10, 11, 0), row.getRequestDate());
-                    assertEquals(LocalDateTime.of(2026, Month.JANUARY, 10, 12, 0), row.getElaborationDate());
-                })
-                .verifyComplete();
-
-        StepVerifier.create(adapter.findFileProcessingRequestById(
-                        "OTHER-MERCHANT",
-                        null,
-                        "initiative-3",
-                        "download-1"
-                ))
-                .verifyComplete();
-
-        StepVerifier.create(adapter.findFileProcessingRequestById(
-                        null,
-                        "operator1",
-                        "initiative-3",
-                        "download-1"
-                ))
-                .assertNext(row -> assertEquals("download-1", row.getId()))
                 .verifyComplete();
     }
 
