@@ -336,7 +336,8 @@ public class SqlRewardTransactionSearchAdapter implements
                     SyncTrxStatus.CANCELLED.name(),
                     SyncTrxStatus.REWARDED.name(),
                     SyncTrxStatus.REFUNDED.name(),
-                    SyncTrxStatus.INVOICED.name()
+                    SyncTrxStatus.INVOICED.name(),
+                    SyncTrxStatus.REVOKED.name()
             ));
         }
         if (filters.getRewardBatchId() != null) {
