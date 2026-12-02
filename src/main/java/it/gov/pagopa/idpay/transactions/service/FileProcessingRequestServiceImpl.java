@@ -92,7 +92,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                         query.merchantId(),
                         query.organizationRole(),
                         query.initiativeId(),
-                        query.requestType(),
+                        SUPPORTED_REQUEST_TYPE,
                         query.status(),
                         pageable
                 )
@@ -102,7 +102,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                         query.merchantId(),
                         query.organizationRole(),
                         query.initiativeId(),
-                        query.requestType(),
+                        SUPPORTED_REQUEST_TYPE,
                         query.status()
                 ))
                 .map(tuple -> {
