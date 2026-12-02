@@ -1,10 +1,9 @@
 package it.gov.pagopa.idpay.transactions.service;
 
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
-import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
-import it.gov.pagopa.idpay.transactions.storage.InvoiceStorageClient;
+import it.gov.pagopa.idpay.transactions.storage.FileProcessingStorageClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,9 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class FileProcessingRequestServiceImplTest {
@@ -36,13 +33,13 @@ class FileProcessingRequestServiceImplTest {
     private FileProcessingRequestPort fileProcessingRequestPort;
 
     @Mock
-    private InvoiceStorageClient invoiceStorageClient;
+    private FileProcessingStorageClient fileProcessingStorageClient;
 
     private FileProcessingRequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new FileProcessingRequestServiceImpl(fileProcessingRequestPort, invoiceStorageClient);
+        service = new FileProcessingRequestServiceImpl(fileProcessingRequestPort, fileProcessingStorageClient);
     }
 
     @Test
@@ -202,7 +199,7 @@ class FileProcessingRequestServiceImplTest {
         when(fileProcessingRequestPort.findFileProcessingRequestById(
                 "merchant-1", null, "initiative", "request-1"
         )).thenReturn(Mono.just(request));
-        when(invoiceStorageClient.getFileSignedUrl("initiative/initiative/file-processing/request-1/request/input.csv"))
+        when(fileProcessingStorageClient.getFileSignedUrl("initiative/initiative/file-processing/request-1/request/input.csv"))
                 .thenReturn(Mono.just("https://signed-url"));
 
         StepVerifier.create(service.downloadRequestFile("merchant-1", null, "initiative", "request-1"))
@@ -249,7 +246,7 @@ class FileProcessingRequestServiceImplTest {
         when(fileProcessingRequestPort.findFileProcessingRequestById(
                 "merchant-1", null, "initiative", "request-1"
         )).thenReturn(Mono.just(request));
-        when(invoiceStorageClient.getFileSignedUrl("initiative/initiative/file-processing/request-1/report/errors.csv"))
+        when(fileProcessingStorageClient.getFileSignedUrl("initiative/initiative/file-processing/request-1/report/errors.csv"))
                 .thenReturn(Mono.just("https://signed-report-url"));
 
         StepVerifier.create(service.downloadReportFile("merchant-1", null, "initiative", "request-1"))

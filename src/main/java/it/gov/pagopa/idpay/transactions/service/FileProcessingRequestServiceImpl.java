@@ -6,7 +6,7 @@ import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
-import it.gov.pagopa.idpay.transactions.storage.InvoiceStorageClient;
+import it.gov.pagopa.idpay.transactions.storage.FileProcessingStorageClient;
 import it.gov.pagopa.idpay.transactions.utils.Utilities;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageImpl;
@@ -47,14 +47,14 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     private static final String REPORT_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/report/%s";
 
     private final FileProcessingRequestPort fileProcessingRequestPort;
-    private final InvoiceStorageClient invoiceStorageClient;
+    private final FileProcessingStorageClient fileProcessingStorageClient;
 
     public FileProcessingRequestServiceImpl(
             FileProcessingRequestPort fileProcessingRequestPort,
-            InvoiceStorageClient invoiceStorageClient
+            FileProcessingStorageClient fileProcessingStorageClient
     ) {
         this.fileProcessingRequestPort = fileProcessingRequestPort;
-        this.invoiceStorageClient = invoiceStorageClient;
+        this.fileProcessingStorageClient = fileProcessingStorageClient;
     }
 
     @Override
@@ -141,7 +141,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                     }
 
                     String blobPath = String.format(REQUEST_FILE_BLOB_PATH_FORMAT, initiativeId, requestId, requestFileName);
-                    return invoiceStorageClient.getFileSignedUrl(blobPath)
+                    return fileProcessingStorageClient.getFileSignedUrl(blobPath)
                             .map(url -> DownloadFileResponseDTO.builder().url(url).build());
                 });
     }
@@ -177,7 +177,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                     }
 
                     String blobPath = String.format(REPORT_FILE_BLOB_PATH_FORMAT, initiativeId, requestId, reportFileName);
-                    return invoiceStorageClient.getFileSignedUrl(blobPath)
+                    return fileProcessingStorageClient.getFileSignedUrl(blobPath)
                             .map(url -> DownloadFileResponseDTO.builder().url(url).build());
                 });
     }
