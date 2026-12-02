@@ -225,7 +225,7 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
                 .<SortField<?>>map(order -> sortableField(order.getProperty(), order.getDirection()))
                 .toList();
 
-        boolean hasId = sort.stream().anyMatch(order -> order.getProperty().equalsIgnoreCase("id"));
+        boolean hasId = sort.stream().anyMatch(order -> order.getProperty().equals("id"));
         return hasId ? fields : appendIdSort(fields);
     }
 
