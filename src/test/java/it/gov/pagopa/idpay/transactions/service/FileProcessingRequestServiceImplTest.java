@@ -32,7 +32,9 @@ import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.Exceptio
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INCONSISTENT_MERCHANT_ID;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_FORMAT;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_HEADER;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_REQUEST_TYPE;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_MERCHANT_NOT_FOUND;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_TECHNICAL_ERROR;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -419,6 +421,74 @@ class FileProcessingRequestServiceImplTest {
                     assertEquals(FILE_PROCESSING_FILE_LIMIT_EXCEEDED, ex.getCode());
                 })
                 .verify();
+    }
+
+    @Test
+    void shouldFailWhenUploadRequestTypeIsInvalid() {
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", "WRONG", null))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    assertEquals(FILE_PROCESSING_INVALID_REQUEST_TYPE, ex.getCode());
+                })
+                .verify();
+    }
+
+    @Test
+    void shouldMapUnexpectedUploadErrorsToTechnicalError() {
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenReturn(Mono.error(new RuntimeException("blob down")));
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    assertEquals(FILE_PROCESSING_TECHNICAL_ERROR, ex.getCode());
+                })
+                .verify();
+    }
+
+    @Test
+    void shouldRollbackBlobWhenInsertFailsAfterUpload() {
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenReturn(Mono.just(mock(Response.class)));
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.error(new RuntimeException("db insert error")));
+        when(fileProcessingStorageClient.deleteIfExists(anyString())).thenReturn(Mono.just(true));
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectError(ClientExceptionWithBody.class)
+                .verify();
+
+        verify(fileProcessingStorageClient).deleteIfExists(anyString());
+    }
+
+    @Test
+    void shouldRollbackDbAndBlobWhenPipelineTriggerFails() {
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenReturn(Mono.just(mock(Response.class)));
+
+        FileProcessingRequest savedRequest = FileProcessingRequest.builder().id("request-id").build();
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.just(savedRequest));
+        when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.error(new RuntimeException("adf error")));
+        when(fileProcessingRequestPort.deleteFileProcessingRequestById("request-id")).thenReturn(Mono.just(1));
+        when(fileProcessingStorageClient.deleteIfExists(anyString())).thenReturn(Mono.just(true));
+
+        StepVerifier.create(service.uploadFileProcessingRequest("operator1", "initiative", REQUEST_TYPE, filePart))
+                .expectError(ClientExceptionWithBody.class)
+                .verify();
+
+        verify(fileProcessingRequestPort).deleteFileProcessingRequestById("request-id");
+        verify(fileProcessingStorageClient).deleteIfExists(anyString());
     }
 
     private static FileProcessingRequestQuery query(

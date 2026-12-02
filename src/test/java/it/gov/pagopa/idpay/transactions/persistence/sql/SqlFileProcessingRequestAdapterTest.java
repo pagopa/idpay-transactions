@@ -1,5 +1,6 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql;
 
+import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Record1;
@@ -139,6 +140,53 @@ class SqlFileProcessingRequestAdapterTest {
         assertTrue(sql.contains("merchant_id = ?"));
         assertTrue(sql.contains("id = ?"));
         assertTrue(sql.contains("limit") || sql.contains("fetch next"), sql);
+    }
+
+    @Test
+    void insertFileProcessingRequestShouldPersistAndReturnMappedRow() {
+        RecordingProvider provider = new RecordingProvider((dsl, ignored) -> new MockResult[]{singleRowResult(dsl)});
+        SqlFileProcessingRequestAdapter adapter = new SqlFileProcessingRequestAdapter(dslContext(provider));
+
+        FileProcessingRequest request = FileProcessingRequest.builder()
+                .id("id-1")
+                .requestType("TRANSACTIONS_REVOKE")
+                .initiativeId("INITIATIVE_REVOKE_01")
+                .status("IN_PROCESS")
+                .requestFileName("input.csv")
+                .requestDate(LocalDateTime.of(2026, Month.JANUARY, 10, 11, 0))
+                .merchantId("MRC0001")
+                .businessName("Merchant Test")
+                .requestedItemsCount(10L)
+                .processedItemsCount(0L)
+                .operatorLevel("operator1")
+                .originalFileName("input-original.csv")
+                .build();
+
+        StepVerifier.create(adapter.insertFileProcessingRequest(request))
+                .assertNext(saved -> {
+                    assertEquals("id-1", saved.getId());
+                    assertEquals("input-original.csv", saved.getOriginalFileName());
+                })
+                .verifyComplete();
+
+        String sql = provider.firstSql();
+        assertTrue(sql.contains("insert into file_processing_requests"));
+        assertTrue(sql.contains("original_file_name"));
+        assertTrue(sql.contains("returning"));
+    }
+
+    @Test
+    void deleteFileProcessingRequestByIdShouldExecuteDelete() {
+        RecordingProvider provider = new RecordingProvider((dsl, ignored) -> new MockResult[]{new MockResult(1, (Result<?>) null)});
+        SqlFileProcessingRequestAdapter adapter = new SqlFileProcessingRequestAdapter(dslContext(provider));
+
+        StepVerifier.create(adapter.deleteFileProcessingRequestById("id-1"))
+                .expectNext(1)
+                .verifyComplete();
+
+        String sql = provider.firstSql();
+        assertTrue(sql.contains("delete from file_processing_requests"));
+        assertTrue(sql.contains("where id = ?"));
     }
 
     private static DSLContext dslContext(MockDataProvider provider) {
