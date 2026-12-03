@@ -1,11 +1,7 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql;
 
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
-import org.jooq.DSLContext;
-import org.jooq.Field;
-import org.jooq.Record1;
-import org.jooq.Result;
-import org.jooq.SQLDialect;
+import org.jooq.*;
 import org.jooq.impl.DSL;
 import org.jooq.tools.jdbc.MockConnection;
 import org.jooq.tools.jdbc.MockDataProvider;
@@ -20,9 +16,7 @@ import java.time.LocalDateTime;
 import java.time.Month;
 import java.util.Locale;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SqlFileProcessingRequestAdapterTest {
 
@@ -47,8 +41,6 @@ class SqlFileProcessingRequestAdapterTest {
         SqlFileProcessingRequestAdapter adapter = new SqlFileProcessingRequestAdapter(dslContext(provider));
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        "MRC0001",
-                        "operator1",
                         "INITIATIVE_REVOKE_01",
                         "TRANSACTIONS_REVOKE",
                         "PARTIAL",
@@ -78,8 +70,6 @@ class SqlFileProcessingRequestAdapterTest {
         SqlFileProcessingRequestAdapter adapter = new SqlFileProcessingRequestAdapter(dslContext(provider));
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        "MRC0001",
-                        null,
                         "INITIATIVE_REVOKE_01",
                         "TRANSACTIONS_REVOKE",
                         null,
@@ -101,8 +91,6 @@ class SqlFileProcessingRequestAdapterTest {
         SqlFileProcessingRequestAdapter adapter = new SqlFileProcessingRequestAdapter(dslContext(provider));
 
         StepVerifier.create(adapter.countFileProcessingRequests(
-                        "MRC0001",
-                        null,
                         "INITIATIVE_REVOKE_01",
                         "TRANSACTIONS_REVOKE",
                         "COMPLETED"
@@ -125,7 +113,6 @@ class SqlFileProcessingRequestAdapterTest {
         SqlFileProcessingRequestAdapter adapter = new SqlFileProcessingRequestAdapter(dslContext(provider));
 
         StepVerifier.create(adapter.findFileProcessingRequestById(
-                        null,
                         "INITIATIVE_REVOKE_01",
                         "id-1"
                 ))

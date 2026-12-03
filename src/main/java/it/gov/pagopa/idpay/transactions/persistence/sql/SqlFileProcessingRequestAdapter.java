@@ -61,13 +61,12 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
 
     @Override
     public Flux<FileProcessingRequest> findFileProcessingRequests(
-            String organizationRole,
             String initiativeId,
             String requestType,
             String status,
             Pageable pageable
     ) {
-        Condition condition = combinedCondition(organizationRole, initiativeId, requestType, status);
+        Condition condition = combinedCondition(initiativeId, requestType, status);
         List<? extends SortField<?>> sortFields = sortFields(pageable == null ? Sort.unsorted() : pageable.getSort());
 
         if (pageable == null || pageable.isUnpaged()) {
@@ -119,24 +118,22 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
 
     @Override
     public Mono<Long> countFileProcessingRequests(
-            String organizationRole,
             String initiativeId,
             String requestType,
             String status
     ) {
         return Mono.from(dslContext.select(count())
                         .from(FILE_PROCESSING_REQUESTS)
-                        .where(combinedCondition(organizationRole, initiativeId, requestType, status)))
+                        .where(combinedCondition(initiativeId, requestType, status)))
                 .map(result -> result.value1().longValue());
     }
 
     @Override
     public Mono<FileProcessingRequest> findFileProcessingRequestById(
-            String organizationRole,
             String initiativeId,
             String requestId
     ) {
-        Condition condition = combinedCondition(organizationRole, initiativeId, null, null)
+        Condition condition = combinedCondition(initiativeId, null, null)
                 .and(ID.eq(requestId));
 
         return Mono.from(dslContext.select(
@@ -205,7 +202,6 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
     }
 
     private Condition combinedCondition(
-            String organizationRole,
             String initiativeId,
             String requestType,
             String status
@@ -220,9 +216,6 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
         }
         if (notBlank(status)) {
             condition = condition.and(STATUS.eq(status));
-        }
-        if (notBlank(organizationRole)) {
-            condition = condition.and(OPERATOR_LEVEL.isNotNull());
         }
 
         return condition;

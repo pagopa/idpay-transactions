@@ -8,6 +8,7 @@ import it.gov.pagopa.idpay.transactions.dto.DownloadFileResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingUploadResponseDTO;
+import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
 import it.gov.pagopa.idpay.transactions.storage.FileProcessingStorageClient;
@@ -184,7 +185,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                                 return loadMerchant(csvValidationResult.merchantId(), initiativeId)
                                         .flatMap(merchantDetail -> persistAndTrigger(
                                                 initiativeId,
-                                                organizationRole,
+                                                resolveOperatorLevel(organizationRole),
                                                 requestType,
                                                 originalFileName,
                                                 csvValidationResult.rows(),
@@ -437,5 +438,12 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     }
 
     private record CsvValidationResult(long rows, String merchantId) {
+    }
+
+    private String resolveOperatorLevel(String organizationRole) {
+        if ("operator1".equals(organizationRole)) return RewardBatchAssignee.L1.name();
+        if ("operator2".equals(organizationRole)) return RewardBatchAssignee.L2.name();
+        if ("operator3".equals(organizationRole)) return RewardBatchAssignee.L3.name();
+        return null;
     }
 }

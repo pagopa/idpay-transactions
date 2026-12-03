@@ -56,7 +56,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 """);
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        null,
                         "initiative-1",
                         "TRANSACTIONS_REVOKE",
                         null,
@@ -66,7 +65,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 .verifyComplete();
 
         StepVerifier.create(adapter.countFileProcessingRequests(
-                        null,
                         "initiative-1",
                         "TRANSACTIONS_REVOKE",
                         null
@@ -75,7 +73,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 .verifyComplete();
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        "operator1",
                         "initiative-1",
                         "TRANSACTIONS_REVOKE",
                         null,
@@ -85,7 +82,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 .verifyComplete();
 
         StepVerifier.create(adapter.countFileProcessingRequests(
-                        "operator1",
                         "initiative-1",
                         "TRANSACTIONS_REVOKE",
                         null
@@ -107,7 +103,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 """);
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        null,
                         "initiative-2",
                         "TRANSACTIONS_REVOKE",
                         null,
@@ -117,7 +112,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 .verifyComplete();
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        null,
                         "initiative-2",
                         "TRANSACTIONS_REVOKE",
                         null,
