@@ -10,6 +10,7 @@ springdoc.swagger-ui.path: "/swagger-ui/index.html"
 blobStorage:
   storageAccountName: ${BLOB_STORAGE_ACCOUNT_NAME:}
   containerReference: ${BLOB_STORAGE_CONTAINER_REFERENCE:}
+  fileProcessingContainerReference: ${BLOB_STORAGE_FILE_PROCESSING_CONTAINER_REFERENCE:}
   csvContainerReference: ${BLOB_STORAGE_CSV_CONTAINER_REFERENCE:}
   reportsTransactionsContainerReference: ${BLOB_STORAGE_REPORTS_TRANSACTIONS_CONTAINER_REFERENCE:}
   reportsUserDetailsContainerReference: ${BLOB_STORAGE_REPORTS_USER_DETAILS_CONTAINER_REFERENCE:}
@@ -227,9 +228,14 @@ app:
     pipeline-user-details-report-name: ${DATA_FACTORY_USER_DETAILS_REPORT_PIPELINE_NAME:idpay_user_details_report}
     pipeline-reward-batch-csv-name: ${DATA_FACTORY_REWARD_BATCH_CSV_PIPELINE_NAME:idpay_reward_batch_csv}
     pipeline-merchant-batch-csv-name: ${DATA_FACTORY_MERCHANT_BATCH_CSV_PIPELINE_NAME:idpay_merchant_batch_csv}
+    pipeline-file-processing-name: ${DATA_FACTORY_FILE_PROCESSING_PIPELINE_NAME:idpay_reward_trx_conditional_update}
+    file-processing-trigger-enabled: ${DATA_FACTORY_FILE_PROCESSING_TRIGGER_ENABLED:false}
     max-retries: ${DATA_FACTORY_RUN_PIPELINE_MAX_RETRIES:3}
     tenant-id: ${DATA_FACTORY_TENANT_ID:}
     subscription-id: ${DATA_FACTORY_SUBSCRIPTION_ID:}
+  file-processing:
+    max-rows: ${FILE_PROCESSING_MAX_ROWS:10000}
+    batch-size: ${FILE_PROCESSING_BATCH_SIZE:500}
   period-length-transactions-report: ${PERIOD_LENGTH_TRANSACTIONS_REPORT:}
   initiative:
     base-url: ${IDPAY_INITIATIVE_BASE_URL:}

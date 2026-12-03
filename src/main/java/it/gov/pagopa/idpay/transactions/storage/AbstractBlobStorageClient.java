@@ -74,4 +74,9 @@ public abstract class AbstractBlobStorageClient {
         return containerClient.getBlobAsyncClient(destination)
                 .uploadWithResponse(new BlobParallelUploadOptions(inputStream));
     }
+
+    public Mono<Boolean> deleteIfExists(String destination) {
+        log.info("Deleting blob at destination {}", Utilities.sanitizeString(destination));
+        return containerClient.getBlobAsyncClient(destination).deleteIfExists();
+    }
 }

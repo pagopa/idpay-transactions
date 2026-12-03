@@ -11,6 +11,7 @@ public class BlobStorageProperties {
 
   private String storageAccountName;
   private String containerReference;
+  private String fileProcessingContainerReference;
   private String csvContainerReference;
   private Integer invoiceTokenDurationSeconds;
   private String reportsTransactionsContainerReference;

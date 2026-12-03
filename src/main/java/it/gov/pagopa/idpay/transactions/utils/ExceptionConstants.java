@@ -31,8 +31,7 @@ public final class ExceptionConstants {
         public static final String POINT_OF_SALE_NOT_ALLOWED = "POINT_OF_SALE_NOT_ALLOWED";
         public static final String REASON_FIELD_IS_MANDATORY = "REASON_FIELD_IS_MANDATORY";
         public static final String OFFICIAL_NOTE_FIELD_IS_MANDATORY = "OFFICIAL_NOTE_FIELD_IS_MANDATORY";
-        public static final String MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY = "MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY";
-        public static final String MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST = "MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST";
+        public static final String ORGANIZATION_ROLE_ARE_MANDATORY = "ORGANIZATION_ROLE_ARE_MANDATORY";
         public static final String INVALID_ORGANIZATION_ROLE = "INVALID_ORGANIZATION_ROLE";
         public static final String REPORT_MISSING_FILENAME = "REPORT_MISSING_FILENAME";
         public static final String INVALID_PERIOD = "INVALID_PERIOD";
@@ -40,6 +39,21 @@ public final class ExceptionConstants {
         public static final String INVALID_REPORT_TYPE = "INVALID_REPORT_TYPE";
         public static final String REPORT_TYPE_REQUIRED = "REPORT_TYPE_REQUIRED";
         public static final String MERCHANT_ID_REQUIRED = "MERCHANT_ID_REQUIRED";
+        public static final String MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY = "MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY";
+        public static final String MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST = "MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST";
+        public static final String FILE_PROCESSING_REQUEST_NOT_FOUND = "FILE_PROCESSING_REQUEST_NOT_FOUND";
+        public static final String FILE_PROCESSING_REQUEST_MISSING_FILENAME = "FILE_PROCESSING_REQUEST_MISSING_FILENAME";
+        public static final String FILE_PROCESSING_REPORT_NOT_FOUND = "FILE_PROCESSING_REPORT_NOT_FOUND";
+        public static final String FILE_PROCESSING_INVALID_FORMAT = "FILE_PROCESSING_INVALID_FORMAT";
+        public static final String FILE_PROCESSING_EMPTY_FILE = "FILE_PROCESSING_EMPTY_FILE";
+        public static final String FILE_PROCESSING_INVALID_HEADER = "FILE_PROCESSING_INVALID_HEADER";
+        public static final String FILE_PROCESSING_FILE_LIMIT_EXCEEDED = "FILE_PROCESSING_FILE_LIMIT_EXCEEDED";
+        public static final String FILE_PROCESSING_INCONSISTENT_MERCHANT_ID = "FILE_PROCESSING_INCONSISTENT_MERCHANT_ID";
+        public static final String FILE_PROCESSING_MERCHANT_NOT_FOUND = "FILE_PROCESSING_MERCHANT_NOT_FOUND";
+        public static final String FILE_PROCESSING_INVALID_REQUEST_TYPE = "FILE_PROCESSING_INVALID_REQUEST_TYPE";
+        public static final String FILE_PROCESSING_REQUEST_TYPE_REQUIRED = "FILE_PROCESSING_REQUEST_TYPE_REQUIRED";
+        public static final String FILE_PROCESSING_INVALID_REQUEST = "FILE_PROCESSING_INVALID_REQUEST";
+        public static final String FILE_PROCESSING_TECHNICAL_ERROR = "FILE_PROCESSING_TECHNICAL_ERROR";
 
         public static final String ROLE_NOT_ALLOWED_FOR_L1_PROMOTION = "ROLE_NOT_ALLOWED_FOR_L1_PROMOTION";
         public static final String ROLE_NOT_ALLOWED_FOR_L2_PROMOTION = "ROLE_NOT_ALLOWED_FOR_L2_PROMOTION";
@@ -76,8 +90,7 @@ public final class ExceptionConstants {
         public static final String REWARD_BATCH_STATUS_MISMATCH = "Operation not allowed: the batch is no longer in CREATED status";
         public static final String REWARD_BATCH_TEST_SUPPORT_NO_SAFE_MONTH = "No safe past month is available for the reward batch";
         public static final String ERROR_MESSAGE_REWARD_BATCH_STATUS_NOT_ALLOWED = "Operation not allowed: the batch is no longer in CREATED or EVALUATING status";
-        public static final String ERROR_MESSAGE_MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY = "MerchantId or OrganizationRole must be provided";
-        public static final String ERROR_MESSAGE_MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST = "Only one between merchantId and organizationRole must be provided";
+        public static final String ERROR_MESSAGE_ORGANIZATION_ROLE_ARE_MANDATORY = "OrganizationRole must be provided";
         public static final String ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE = "The provided organization role is not a valid operator";
         public static final String ERROR_MESSAGE_INVALID_PERIOD = "The provided period is invalid";
         public static final String ERROR_MESSAGE_INVALID_LENGTH_PERIOD = "The provided period length is greater than %s";
@@ -96,6 +109,8 @@ public final class ExceptionConstants {
         public static final String ERROR_MESSAGE_REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE = "Reward batch  %s not APPROVED or REFUNDABLE";
 
         public static final String ERROR_MESSAGE_MERCHANT_ID_MANDATORY = "Merchant information is missing";
+        public static final String ERROR_MESSAGE_MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY = "MerchantId or OrganizationRole must be provided";
+        public static final String ERROR_MESSAGE_MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST = "Only one between merchantId and organizationRole must be provided";
         public static final String ERROR_MESSAGE_PREVIOUS_BATCH_TO_APPROVE = "Is not possible to approve batch %s because there are previous Batch to approve";
         public static final String ERROR_MESSAGE_NOT_FOUND_REWARD_BATCH_SENT = "No reward batches found with status SENT";
         public static final String ERROR_MESSAGE_REWARD_BATCH_ALREADY_SENT = "Reward batch has already been sent";
@@ -113,5 +128,18 @@ public final class ExceptionConstants {
         public static final String ERROR_MESSAGE_REPORT_NOT_GENERATED = "The report %s is not generated yet and cannot be downloaded";
         public static final String ERROR_MESSAGE_INVALID_REPORT_TYPE = "Unsupported ReportType";
         public static final String ERROR_MESSAGE_REPORT_TYPE_REQUIRED = "ReportType is mandatory when merchantId is not provided";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND = "File processing request %s not found for initiative %s";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME = "The file processing request %s does not have an associated request file name and cannot be downloaded";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_REPORT_NOT_FOUND = "The file processing request %s does not have an associated report file and cannot be downloaded";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_FORMAT = "Il file deve essere in formato CSV";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE = "Il file caricato e' vuoto";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER = "L'intestazione del file non e' coerente al template";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_FILE_LIMIT_EXCEEDED = "Il file supera la dimensione o il numero di righe massimo consentito";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID = "Il merchantId deve essere uguale in tutte le righe del file";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND = "Il merchantId indicato nel file non corrisponde a un esercente esistente";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST_TYPE = "Il tipo di richiesta non e' valido";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_TYPE_REQUIRED = "Il requestType e' obbligatorio";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST = "page must be non-negative and size must be greater than zero";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_TECHNICAL_ERROR = "Si e' verificato un problema tecnico. Riprova piu' tardi";
     }
 }
