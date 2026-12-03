@@ -291,6 +291,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
     private Mono<byte[]> readFileBytes(FilePart file) {
         return DataBufferUtils.join(file.content())
+                .switchIfEmpty(Mono.error(new FileProcessingEmptyFileException(ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE)))
                 .map(buffer -> {
                     try {
                         byte[] bytes = new byte[buffer.readableByteCount()];
