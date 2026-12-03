@@ -59,8 +59,6 @@ class SqlFileProcessingRequestAdapterTest {
         assertTrue(sql.contains("initiative_id = ?"));
         assertTrue(sql.contains("request_type = ?"));
         assertTrue(sql.contains("status = ?"));
-        assertTrue(sql.contains("merchant_id = ?"));
-        assertTrue(sql.contains("operator_level is not null"));
         assertTrue(sql.contains("order by request_date desc, id asc"));
     }
 
@@ -104,7 +102,6 @@ class SqlFileProcessingRequestAdapterTest {
         assertTrue(sql.contains("initiative_id = ?"));
         assertTrue(sql.contains("request_type = ?"));
         assertTrue(sql.contains("status = ?"));
-        assertTrue(sql.contains("merchant_id = ?"));
     }
 
     @Test
@@ -125,7 +122,6 @@ class SqlFileProcessingRequestAdapterTest {
         String sql = provider.firstSql();
         assertTrue(sql.contains("from file_processing_requests"));
         assertTrue(sql.contains("initiative_id = ?"));
-        assertTrue(sql.contains("merchant_id = ?"));
         assertTrue(sql.contains("id = ?"));
         assertTrue(sql.contains("limit") || sql.contains("fetch next"), sql);
     }

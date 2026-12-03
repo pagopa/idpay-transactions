@@ -153,7 +153,16 @@ class FileProcessingRequestServiceImplTest {
                 0, 20, null, null
         );
 
-        assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
+        when(fileProcessingRequestPort.findFileProcessingRequests(
+                eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
+        )).thenReturn(Flux.empty());
+        when(fileProcessingRequestPort.countFileProcessingRequests(
+                "initiative", REQUEST_TYPE, null
+        )).thenReturn(Mono.just(0L));
+
+        StepVerifier.create(service.getFileProcessingRequests(request))
+                .assertNext(result -> assertEquals(0, result.getTotalElements()))
+                .verifyComplete();
     }
 
     @Test
@@ -163,7 +172,16 @@ class FileProcessingRequestServiceImplTest {
                 0, 20, null, null
         );
 
-        assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
+        when(fileProcessingRequestPort.findFileProcessingRequests(
+                eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
+        )).thenReturn(Flux.empty());
+        when(fileProcessingRequestPort.countFileProcessingRequests(
+                "initiative", REQUEST_TYPE, null
+        )).thenReturn(Mono.just(0L));
+
+        StepVerifier.create(service.getFileProcessingRequests(request))
+                .assertNext(result -> assertEquals(0, result.getTotalElements()))
+                .verifyComplete();
     }
 
     @Test
@@ -173,7 +191,16 @@ class FileProcessingRequestServiceImplTest {
                 0, 20, null, null
         );
 
-        assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
+        when(fileProcessingRequestPort.findFileProcessingRequests(
+                eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
+        )).thenReturn(Flux.empty());
+        when(fileProcessingRequestPort.countFileProcessingRequests(
+                "initiative", REQUEST_TYPE, null
+        )).thenReturn(Mono.just(0L));
+
+        StepVerifier.create(service.getFileProcessingRequests(request))
+                .assertNext(result -> assertEquals(0, result.getTotalElements()))
+                .verifyComplete();
     }
 
     @Test
@@ -306,7 +333,7 @@ class FileProcessingRequestServiceImplTest {
         when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
                 .thenReturn(Mono.just("run-id"));
 
-        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
+        StepVerifier.create(service.uploadFileProcessingRequest("operator2", "initiative", REQUEST_TYPE, filePart))
                 .assertNext(response -> {
                     assertNotNull(response.getId());
                     assertEquals("IN_PROCESS", response.getStatus());
