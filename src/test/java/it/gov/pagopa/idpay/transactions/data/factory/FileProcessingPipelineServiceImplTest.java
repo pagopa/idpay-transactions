@@ -48,8 +48,10 @@ class FileProcessingPipelineServiceImplTest {
                 dataFactoryManager,
                 "resourceGroup",
                 "factoryName",
-                "idpay_file_processing",
-                0
+                "idpay_reward_trx_conditional_update",
+                0,
+                "refund",
+                500
         );
     }
 
@@ -81,7 +83,7 @@ class FileProcessingPipelineServiceImplTest {
         verify(pipelines).createRunWithResponse(
                 eq("resourceGroup"),
                 eq("factoryName"),
-                eq("idpay_file_processing"),
+                eq("idpay_reward_trx_conditional_update"),
                 isNull(),
                 eq(false),
                 isNull(),
@@ -91,6 +93,9 @@ class FileProcessingPipelineServiceImplTest {
                         "initiativeId", "initiative-id",
                         "requestType", "TRANSACTIONS_REVOKE",
                         "requestFileName", "Decadute_01012026_101112123.csv",
+                        "reportFileName", "",
+                        "containerName", "refund",
+                        "batchSize", 500,
                         "originalFileName", "input.csv",
                         "merchantId", "merchant-1",
                         "operatorLevel", "operator1"
@@ -106,7 +111,9 @@ class FileProcessingPipelineServiceImplTest {
                 "resourceGroup",
                 "factoryName",
                 "   ",
-                0
+                0,
+                "refund",
+                500
         );
 
         StepVerifier.create(missingPipelineService.triggerFileProcessingPipeline(FileProcessingRequest.builder().id("r1").build()))

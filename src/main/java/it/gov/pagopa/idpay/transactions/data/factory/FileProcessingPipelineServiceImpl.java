@@ -25,6 +25,9 @@ public class FileProcessingPipelineServiceImpl implements FileProcessingPipeline
     private static final String INITIATIVE_ID = "initiativeId";
     private static final String REQUEST_TYPE = "requestType";
     private static final String REQUEST_FILE_NAME = "requestFileName";
+    private static final String REPORT_FILE_NAME = "reportFileName";
+    private static final String CONTAINER_NAME = "containerName";
+    private static final String BATCH_SIZE = "batchSize";
     private static final String ORIGINAL_FILE_NAME = "originalFileName";
     private static final String MERCHANT_ID = "merchantId";
     private static final String OPERATOR_LEVEL = "operatorLevel";
@@ -34,19 +37,25 @@ public class FileProcessingPipelineServiceImpl implements FileProcessingPipeline
     private final String factoryName;
     private final String pipelineName;
     private final int maxRetries;
+    private final String fileProcessingContainerName;
+    private final int fileProcessingBatchSize;
 
     public FileProcessingPipelineServiceImpl(
             DataFactoryManager dataFactoryManager,
             @Value("${app.data-factory.resource-group}") String resourceGroup,
             @Value("${app.data-factory.factory-name}") String factoryName,
             @Value("${app.data-factory.pipeline-file-processing-name:}") String pipelineName,
-            @Value("${app.data-factory.max-retries}") int maxRetries
+            @Value("${app.data-factory.max-retries}") int maxRetries,
+            @Value("${blobStorage.fileProcessingContainerReference:}") String fileProcessingContainerName,
+            @Value("${app.file-processing.batch-size:500}") int fileProcessingBatchSize
     ) {
         this.dataFactoryManager = dataFactoryManager;
         this.resourceGroup = resourceGroup;
         this.factoryName = factoryName;
         this.pipelineName = pipelineName;
         this.maxRetries = maxRetries;
+        this.fileProcessingContainerName = fileProcessingContainerName;
+        this.fileProcessingBatchSize = fileProcessingBatchSize;
     }
 
     @Override
@@ -64,9 +73,14 @@ public class FileProcessingPipelineServiceImpl implements FileProcessingPipeline
         parameters.put(INITIATIVE_ID, request.getInitiativeId());
         parameters.put(REQUEST_TYPE, request.getRequestType());
         parameters.put(REQUEST_FILE_NAME, request.getRequestFileName());
+        parameters.put(REPORT_FILE_NAME, "");
+        parameters.put(BATCH_SIZE, fileProcessingBatchSize);
         parameters.put(ORIGINAL_FILE_NAME, request.getOriginalFileName());
         parameters.put(MERCHANT_ID, request.getMerchantId());
         parameters.put(OPERATOR_LEVEL, request.getOperatorLevel());
+        if (fileProcessingContainerName != null && !fileProcessingContainerName.isBlank()) {
+            parameters.put(CONTAINER_NAME, fileProcessingContainerName);
+        }
         return parameters;
     }
 

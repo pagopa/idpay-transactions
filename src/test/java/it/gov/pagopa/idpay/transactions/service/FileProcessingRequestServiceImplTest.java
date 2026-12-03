@@ -42,6 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,7 +73,8 @@ class FileProcessingRequestServiceImplTest {
                 fileProcessingStorageClient,
                 merchantRestClient,
                 fileProcessingPipelineService,
-                10_000
+                10_000,
+                true
         );
     }
 
@@ -438,7 +440,8 @@ class FileProcessingRequestServiceImplTest {
                 fileProcessingStorageClient,
                 merchantRestClient,
                 fileProcessingPipelineService,
-                1
+                1,
+                true
         );
         FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\nVC2,TRX2,merchant-1\n");
 
@@ -516,6 +519,34 @@ class FileProcessingRequestServiceImplTest {
 
         verify(fileProcessingRequestPort).deleteFileProcessingRequestById("request-id");
         verify(fileProcessingStorageClient).deleteIfExists(anyString());
+    }
+
+    @Test
+    void shouldSkipPipelineTriggerWhenFeatureFlagIsDisabled() {
+        FileProcessingRequestServiceImpl disabledTriggerService = new FileProcessingRequestServiceImpl(
+                fileProcessingRequestPort,
+                fileProcessingStorageClient,
+                merchantRestClient,
+                fileProcessingPipelineService,
+                10_000,
+                false
+        );
+
+        String csv = "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n";
+        FilePart filePart = csvFilePart("my-input.csv", csv);
+
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenReturn(Mono.just(mock(Response.class)));
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(disabledTriggerService.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
+                .assertNext(response -> assertEquals("IN_PROCESS", response.getStatus()))
+                .verifyComplete();
+
+        verify(fileProcessingPipelineService, never()).triggerFileProcessingPipeline(any(FileProcessingRequest.class));
     }
 
     private static FileProcessingRequestQuery query(

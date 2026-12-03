@@ -89,19 +89,22 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     private final MerchantRestClient merchantRestClient;
     private final FileProcessingPipelineService fileProcessingPipelineService;
     private final int fileMaxRows;
+    private final boolean fileProcessingPipelineTriggerEnabled;
 
     public FileProcessingRequestServiceImpl(
             FileProcessingRequestPort fileProcessingRequestPort,
             FileProcessingStorageClient fileProcessingStorageClient,
             MerchantRestClient merchantRestClient,
             FileProcessingPipelineService fileProcessingPipelineService,
-            @Value("${app.file-processing.max-rows:10000}") int fileMaxRows
+            @Value("${app.file-processing.max-rows:10000}") int fileMaxRows,
+            @Value("${app.data-factory.file-processing-trigger-enabled:false}") boolean fileProcessingPipelineTriggerEnabled
     ) {
         this.fileProcessingRequestPort = fileProcessingRequestPort;
         this.fileProcessingStorageClient = fileProcessingStorageClient;
         this.merchantRestClient = merchantRestClient;
         this.fileProcessingPipelineService = fileProcessingPipelineService;
         this.fileMaxRows = fileMaxRows;
+        this.fileProcessingPipelineTriggerEnabled = fileProcessingPipelineTriggerEnabled;
     }
 
     @Override
@@ -354,15 +357,25 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         return fileProcessingStorageClient.upload(new ByteArrayInputStream(content), blobPath, "text/csv")
                 .then(fileProcessingRequestPort.insertFileProcessingRequest(request)
                         .onErrorResume(error -> rollbackBlob(blobPath).then(Mono.error(error))))
-                .flatMap(saved -> fileProcessingPipelineService.triggerFileProcessingPipeline(saved)
-                        .thenReturn(saved)
-                        .onErrorResume(error -> rollbackAfterPipelineFailure(saved.getId(), blobPath, error)))
+                .flatMap(saved -> triggerPipelineIfEnabled(saved, blobPath))
                 .map(saved -> FileProcessingUploadResponseDTO.builder()
                         .id(saved.getId())
                         .status(saved.getStatus())
                         .requestFileName(saved.getRequestFileName())
                         .requestDate(saved.getRequestDate())
                         .build());
+    }
+
+    private Mono<FileProcessingRequest> triggerPipelineIfEnabled(FileProcessingRequest saved, String blobPath) {
+        if (!fileProcessingPipelineTriggerEnabled) {
+            log.info("[UPLOAD_FILE_PROCESSING_REQUEST] ADF trigger disabled by configuration, skipping trigger for request {}",
+                    Utilities.sanitizeString(saved.getId()));
+            return Mono.just(saved);
+        }
+
+        return fileProcessingPipelineService.triggerFileProcessingPipeline(saved)
+                .thenReturn(saved)
+                .onErrorResume(error -> rollbackAfterPipelineFailure(saved.getId(), blobPath, error));
     }
 
     private Mono<FileProcessingRequest> rollbackAfterPipelineFailure(String requestId, String blobPath, Throwable cause) {
