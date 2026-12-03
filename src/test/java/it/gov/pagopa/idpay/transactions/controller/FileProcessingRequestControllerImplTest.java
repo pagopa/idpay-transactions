@@ -32,7 +32,6 @@ class FileProcessingRequestControllerImplTest {
     void shouldDelegateToService() {
         FileProcessingRequestListDTO expected = FileProcessingRequestListDTO.builder().page(0).size(20).build();
         FileProcessingRequestQuery expectedQuery = new FileProcessingRequestQuery(
-                "merchant-1",
                 null,
                 "initiative",
                 REQUEST_TYPE,
@@ -46,7 +45,6 @@ class FileProcessingRequestControllerImplTest {
         when(fileProcessingRequestService.getFileProcessingRequests(expectedQuery)).thenReturn(Mono.just(expected));
 
         FileProcessingRequestListDTO result = controller.getFileProcessingRequests(
-                "merchant-1",
                 null,
                 "initiative",
                 REQUEST_TYPE,
@@ -67,18 +65,17 @@ class FileProcessingRequestControllerImplTest {
                 .url("https://signed-url")
                 .build();
 
-        when(fileProcessingRequestService.downloadRequestFile("merchant-1", null, "initiative", "request-1"))
+        when(fileProcessingRequestService.downloadRequestFile( null, "initiative", "request-1"))
                 .thenReturn(Mono.just(expected));
 
         DownloadFileResponseDTO result = controller.downloadRequestFile(
-                "merchant-1",
                 null,
                 "initiative",
                 "request-1"
         ).block();
 
         assertSame(expected, result);
-        verify(fileProcessingRequestService).downloadRequestFile("merchant-1", null, "initiative", "request-1");
+        verify(fileProcessingRequestService).downloadRequestFile( null, "initiative", "request-1");
     }
 
     @Test
@@ -87,18 +84,17 @@ class FileProcessingRequestControllerImplTest {
                 .url("https://signed-report-url")
                 .build();
 
-        when(fileProcessingRequestService.downloadReportFile("merchant-1", null, "initiative", "request-1"))
+        when(fileProcessingRequestService.downloadReportFile(null, "initiative", "request-1"))
                 .thenReturn(Mono.just(expected));
 
         DownloadFileResponseDTO result = controller.downloadReportFile(
-                "merchant-1",
                 null,
                 "initiative",
                 "request-1"
         ).block();
 
         assertSame(expected, result);
-        verify(fileProcessingRequestService).downloadReportFile("merchant-1", null, "initiative", "request-1");
+        verify(fileProcessingRequestService).downloadReportFile(null, "initiative", "request-1");
     }
 
     @Test

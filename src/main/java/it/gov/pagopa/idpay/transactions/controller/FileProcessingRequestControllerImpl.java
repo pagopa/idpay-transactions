@@ -23,7 +23,6 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
 
     @Override
     public Mono<FileProcessingRequestListDTO> getFileProcessingRequests(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestType,
@@ -38,7 +37,6 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 Utilities.sanitizeString(requestType));
 
         FileProcessingRequestQuery query = new FileProcessingRequestQuery(
-                merchantId,
                 organizationRole,
                 initiativeId,
                 requestType,
@@ -53,7 +51,6 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
 
     @Override
     public Mono<DownloadFileResponseDTO> downloadRequestFile(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestId
@@ -62,12 +59,11 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 Utilities.sanitizeString(initiativeId),
                 Utilities.sanitizeString(requestId));
 
-        return fileProcessingRequestService.downloadRequestFile(merchantId, organizationRole, initiativeId, requestId);
+        return fileProcessingRequestService.downloadRequestFile(organizationRole, initiativeId, requestId);
     }
 
     @Override
     public Mono<DownloadFileResponseDTO> downloadReportFile(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestId
@@ -76,7 +72,7 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 Utilities.sanitizeString(initiativeId),
                 Utilities.sanitizeString(requestId));
 
-        return fileProcessingRequestService.downloadReportFile(merchantId, organizationRole, initiativeId, requestId);
+        return fileProcessingRequestService.downloadReportFile(organizationRole, initiativeId, requestId);
     }
 
     @Override

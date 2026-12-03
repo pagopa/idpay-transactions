@@ -34,44 +34,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_EMPTY_FILE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_FILE_LIMIT_EXCEEDED;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INCONSISTENT_MERCHANT_ID;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_FORMAT;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_HEADER;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_INVALID_REQUEST_TYPE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_MERCHANT_NOT_FOUND;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REQUEST_MISSING_FILENAME;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REQUEST_NOT_FOUND;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_REPORT_NOT_FOUND;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.FILE_PROCESSING_TECHNICAL_ERROR;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_ORGANIZATION_ROLE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.INVALID_REPORT_TYPE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.REPORT_TYPE_REQUIRED;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_FILE_LIMIT_EXCEEDED;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_INVALID_FORMAT;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST_TYPE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_REPORT_NOT_FOUND;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_FILE_PROCESSING_TECHNICAL_ERROR;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_INVALID_REPORT_TYPE;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY;
-import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_REPORT_TYPE_REQUIRED;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.*;
+import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.*;
 
 @Service
 @Slf4j
 public class FileProcessingRequestServiceImpl implements FileProcessingRequestService {
 
-    private static final Set<String> ALLOWED_ROLES = Set.of("L2", "L3");
+    private static final Set<String> ALLOWED_ROLES = Set.of("L1","L2", "L3");
     private static final String DEFAULT_SORT_FIELD = "requestDate";
     private static final String PARTIAL_STATUS = "PARTIAL";
     private static final String IN_PROCESS_STATUS = "IN_PROCESS";
@@ -109,7 +79,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
     @Override
     public Mono<FileProcessingRequestListDTO> getFileProcessingRequests(FileProcessingRequestQuery query) {
-        validateRequestHeaders(query.merchantId(), query.organizationRole());
+        validateRequestHeaders(query.organizationRole());
 
         if (query.requestType() == null || query.requestType().isBlank()) {
             throw new ClientExceptionWithBody(
@@ -139,7 +109,6 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         PageRequest pageable = PageRequest.of(query.page(), query.size(), Sort.by(sortDirection, sortField));
 
         return fileProcessingRequestPort.findFileProcessingRequests(
-                        query.merchantId(),
                         query.organizationRole(),
                         query.initiativeId(),
                         SUPPORTED_REQUEST_TYPE,
@@ -149,7 +118,6 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                 .map(this::toDTO)
                 .collectList()
                 .zipWith(fileProcessingRequestPort.countFileProcessingRequests(
-                        query.merchantId(),
                         query.organizationRole(),
                         query.initiativeId(),
                         SUPPORTED_REQUEST_TYPE,
@@ -169,15 +137,13 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
     @Override
     public Mono<DownloadFileResponseDTO> downloadRequestFile(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestId
     ) {
-        validateRequestHeaders(merchantId, organizationRole);
+        validateRequestHeaders(organizationRole);
 
         return fileProcessingRequestPort.findFileProcessingRequestById(
-                        merchantId,
                         organizationRole,
                         initiativeId,
                         requestId
@@ -205,15 +171,13 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
     @Override
     public Mono<DownloadFileResponseDTO> downloadReportFile(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestId
     ) {
-        validateRequestHeaders(merchantId, organizationRole);
+        validateRequestHeaders(organizationRole);
 
         return fileProcessingRequestPort.findFileProcessingRequestById(
-                        merchantId,
                         organizationRole,
                         initiativeId,
                         requestId
@@ -294,27 +258,17 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                 .build();
     }
 
-    private void validateRequestHeaders(String merchantId, String organizationRole) {
-        if ((merchantId == null || merchantId.isBlank()) && (organizationRole == null || organizationRole.isBlank())) {
+    private void validateRequestHeaders(String organizationRole) {
+        if ((organizationRole == null || organizationRole.isBlank())) {
             log.warn("[GET_FILE_PROCESSING_REQUESTS] Missing mandatory headers");
             throw new ClientExceptionWithBody(
                     HttpStatus.BAD_REQUEST,
-                    MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY,
-                    ERROR_MESSAGE_MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY
+                    ORGANIZATION_ROLE_ARE_MANDATORY,
+                    ERROR_MESSAGE_ORGANIZATION_ROLE_ARE_MANDATORY
             );
         }
 
-        if (merchantId != null && !merchantId.isBlank() && organizationRole != null && !organizationRole.isBlank()) {
-            log.warn("[GET_FILE_PROCESSING_REQUESTS] merchantId and organizationRole cannot coexist");
-            throw new ClientExceptionWithBody(
-                    HttpStatus.BAD_REQUEST,
-                    MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST,
-                    ERROR_MESSAGE_MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST
-            );
-        }
-
-        if (organizationRole != null && !organizationRole.isBlank()
-                && ALLOWED_ROLES.stream().noneMatch(role -> role.equalsIgnoreCase(organizationRole))) {
+        if (!organizationRole.isBlank() && ALLOWED_ROLES.stream().noneMatch(role -> role.equalsIgnoreCase(organizationRole))) {
             log.warn("[GET_FILE_PROCESSING_REQUESTS] Invalid organizationRole: {}", Utilities.sanitizeString(organizationRole));
             throw new ClientExceptionWithBody(
                     HttpStatus.BAD_REQUEST,

@@ -3,12 +3,8 @@ package it.gov.pagopa.idpay.transactions.persistence.sql;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
 import lombok.RequiredArgsConstructor;
-import org.jooq.Condition;
-import org.jooq.DSLContext;
-import org.jooq.Field;
+import org.jooq.*;
 import org.jooq.Record;
-import org.jooq.SortField;
-import org.jooq.Table;
 import org.jooq.impl.DSL;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -65,14 +61,13 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
 
     @Override
     public Flux<FileProcessingRequest> findFileProcessingRequests(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestType,
             String status,
             Pageable pageable
     ) {
-        Condition condition = combinedCondition(merchantId, organizationRole, initiativeId, requestType, status);
+        Condition condition = combinedCondition(organizationRole, initiativeId, requestType, status);
         List<? extends SortField<?>> sortFields = sortFields(pageable == null ? Sort.unsorted() : pageable.getSort());
 
         if (pageable == null || pageable.isUnpaged()) {
@@ -124,7 +119,6 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
 
     @Override
     public Mono<Long> countFileProcessingRequests(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestType,
@@ -132,18 +126,17 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
     ) {
         return Mono.from(dslContext.select(count())
                         .from(FILE_PROCESSING_REQUESTS)
-                        .where(combinedCondition(merchantId, organizationRole, initiativeId, requestType, status)))
+                        .where(combinedCondition(organizationRole, initiativeId, requestType, status)))
                 .map(result -> result.value1().longValue());
     }
 
     @Override
     public Mono<FileProcessingRequest> findFileProcessingRequestById(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestId
     ) {
-        Condition condition = combinedCondition(merchantId, organizationRole, initiativeId, null, null)
+        Condition condition = combinedCondition(organizationRole, initiativeId, null, null)
                 .and(ID.eq(requestId));
 
         return Mono.from(dslContext.select(
@@ -212,7 +205,6 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
     }
 
     private Condition combinedCondition(
-            String merchantId,
             String organizationRole,
             String initiativeId,
             String requestType,
@@ -228,9 +220,6 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
         }
         if (notBlank(status)) {
             condition = condition.and(STATUS.eq(status));
-        }
-        if (notBlank(merchantId)) {
-            condition = condition.and(MERCHANT_ID.eq(merchantId));
         }
         if (notBlank(organizationRole)) {
             condition = condition.and(OPERATOR_LEVEL.isNotNull());

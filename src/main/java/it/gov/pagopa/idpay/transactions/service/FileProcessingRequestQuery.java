@@ -1,7 +1,6 @@
 package it.gov.pagopa.idpay.transactions.service;
 
 public record FileProcessingRequestQuery(
-        String merchantId,
         String organizationRole,
         String initiativeId,
         String requestType,

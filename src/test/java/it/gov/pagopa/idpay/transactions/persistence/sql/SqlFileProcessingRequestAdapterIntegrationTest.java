@@ -56,7 +56,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 """);
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        "MRC1",
                         null,
                         "initiative-1",
                         "TRANSACTIONS_REVOKE",
@@ -67,7 +66,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 .verifyComplete();
 
         StepVerifier.create(adapter.countFileProcessingRequests(
-                        "MRC1",
                         null,
                         "initiative-1",
                         "TRANSACTIONS_REVOKE",
@@ -77,7 +75,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 .verifyComplete();
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        null,
                         "operator1",
                         "initiative-1",
                         "TRANSACTIONS_REVOKE",
@@ -88,7 +85,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 .verifyComplete();
 
         StepVerifier.create(adapter.countFileProcessingRequests(
-                        null,
                         "operator1",
                         "initiative-1",
                         "TRANSACTIONS_REVOKE",
@@ -111,7 +107,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 """);
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        "MRC9",
                         null,
                         "initiative-2",
                         "TRANSACTIONS_REVOKE",
@@ -122,7 +117,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
                 .verifyComplete();
 
         StepVerifier.create(adapter.findFileProcessingRequests(
-                        "MRC9",
                         null,
                         "initiative-2",
                         "TRANSACTIONS_REVOKE",
