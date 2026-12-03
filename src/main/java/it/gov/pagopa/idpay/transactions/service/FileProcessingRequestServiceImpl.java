@@ -30,7 +30,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -458,6 +460,52 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             String businessName,
             byte[] content
     ) {
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (obj == null || getClass() != obj.getClass()) {
+                return false;
+            }
+            UploadPersistenceContext that = (UploadPersistenceContext) obj;
+            return requestedItemsCount == that.requestedItemsCount
+                    && Objects.equals(initiativeId, that.initiativeId)
+                    && Objects.equals(organizationRole, that.organizationRole)
+                    && Objects.equals(requestType, that.requestType)
+                    && Objects.equals(originalFileName, that.originalFileName)
+                    && Objects.equals(merchantId, that.merchantId)
+                    && Objects.equals(businessName, that.businessName)
+                    && Arrays.equals(content, that.content);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hash(
+                    initiativeId,
+                    organizationRole,
+                    requestType,
+                    originalFileName,
+                    requestedItemsCount,
+                    merchantId,
+                    businessName
+            );
+            result = 31 * result + Arrays.hashCode(content);
+            return result;
+        }
+
+        @Override
+        public String toString() {
+            return "UploadPersistenceContext[initiativeId=" + initiativeId
+                    + ", organizationRole=" + organizationRole
+                    + ", requestType=" + requestType
+                    + ", originalFileName=" + originalFileName
+                    + ", requestedItemsCount=" + requestedItemsCount
+                    + ", merchantId=" + merchantId
+                    + ", businessName=" + businessName
+                    + ", content=" + Arrays.toString(content)
+                    + "]";
+        }
     }
 
     private String resolveOperatorLevel(String organizationRole) {
