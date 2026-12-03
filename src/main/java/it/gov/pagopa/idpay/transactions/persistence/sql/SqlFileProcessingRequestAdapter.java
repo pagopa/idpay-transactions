@@ -230,8 +230,7 @@ public class SqlFileProcessingRequestAdapter implements FileProcessingRequestPor
             condition = condition.and(STATUS.eq(status));
         }
         if (notBlank(merchantId)) {
-            condition = condition.and(MERCHANT_ID.eq(merchantId))
-                    .and(OPERATOR_LEVEL.isNull());
+            condition = condition.and(MERCHANT_ID.eq(merchantId));
         }
         if (notBlank(organizationRole)) {
             condition = condition.and(OPERATOR_LEVEL.isNotNull());

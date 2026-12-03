@@ -21,6 +21,7 @@ import java.time.Month;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SqlFileProcessingRequestAdapterTest {
@@ -89,6 +90,7 @@ class SqlFileProcessingRequestAdapterTest {
 
         String sql = provider.firstSql();
         assertTrue(sql.contains("order by request_date asc, id asc"));
+        assertFalse(sql.contains("operator_level is null"));
         boolean hasPagination = sql.contains("limit") || sql.contains("offset") || sql.contains("fetch next");
         assertTrue(hasPagination, sql);
     }
