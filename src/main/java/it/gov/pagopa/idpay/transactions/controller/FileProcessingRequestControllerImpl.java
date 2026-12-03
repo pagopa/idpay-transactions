@@ -23,7 +23,6 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
 
     @Override
     public Mono<FileProcessingRequestListDTO> getFileProcessingRequests(
-            String organizationRole,
             String initiativeId,
             String requestType,
             String status,
@@ -37,7 +36,6 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 Utilities.sanitizeString(requestType));
 
         FileProcessingRequestQuery query = new FileProcessingRequestQuery(
-                organizationRole,
                 initiativeId,
                 requestType,
                 status,
@@ -51,7 +49,6 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
 
     @Override
     public Mono<DownloadFileResponseDTO> downloadRequestFile(
-            String organizationRole,
             String initiativeId,
             String requestId
     ) {
@@ -59,12 +56,11 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 Utilities.sanitizeString(initiativeId),
                 Utilities.sanitizeString(requestId));
 
-        return fileProcessingRequestService.downloadRequestFile(organizationRole, initiativeId, requestId);
+        return fileProcessingRequestService.downloadRequestFile(initiativeId, requestId);
     }
 
     @Override
     public Mono<DownloadFileResponseDTO> downloadReportFile(
-            String organizationRole,
             String initiativeId,
             String requestId
     ) {
@@ -72,7 +68,7 @@ public class FileProcessingRequestControllerImpl implements FileProcessingReques
                 Utilities.sanitizeString(initiativeId),
                 Utilities.sanitizeString(requestId));
 
-        return fileProcessingRequestService.downloadReportFile(organizationRole, initiativeId, requestId);
+        return fileProcessingRequestService.downloadReportFile(initiativeId, requestId);
     }
 
     @Override

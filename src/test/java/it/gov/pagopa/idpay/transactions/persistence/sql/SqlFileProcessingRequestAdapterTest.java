@@ -125,7 +125,6 @@ class SqlFileProcessingRequestAdapterTest {
         SqlFileProcessingRequestAdapter adapter = new SqlFileProcessingRequestAdapter(dslContext(provider));
 
         StepVerifier.create(adapter.findFileProcessingRequestById(
-                        "MRC0001",
                         null,
                         "INITIATIVE_REVOKE_01",
                         "id-1"

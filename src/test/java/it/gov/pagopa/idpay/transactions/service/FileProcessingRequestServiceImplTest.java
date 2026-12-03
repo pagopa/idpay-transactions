@@ -1,7 +1,7 @@
 package it.gov.pagopa.idpay.transactions.service;
 
 import com.azure.core.http.rest.Response;
-import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
+import it.gov.pagopa.common.web.exception.ServiceException;
 import it.gov.pagopa.idpay.transactions.connector.rest.MerchantRestClient;
 import it.gov.pagopa.idpay.transactions.connector.rest.dto.MerchantDetailDTO;
 import it.gov.pagopa.idpay.transactions.data.factory.FileProcessingPipelineService;
@@ -75,14 +75,14 @@ class FileProcessingRequestServiceImplTest {
                 .build();
 
         when(fileProcessingRequestPort.findFileProcessingRequests(
-                eq(null), eq("initiative"), eq(REQUEST_TYPE), eq("PARTIAL"), any(Pageable.class)
+                eq("initiative"), eq(REQUEST_TYPE), eq("PARTIAL"), any(Pageable.class)
         )).thenReturn(Flux.just(row));
         when(fileProcessingRequestPort.countFileProcessingRequests(
-                null, "initiative", REQUEST_TYPE, "PARTIAL"
+                "initiative", REQUEST_TYPE, "PARTIAL"
         )).thenReturn(Mono.just(1L));
 
         StepVerifier.create(service.getFileProcessingRequests(query(
-                        null, "initiative", REQUEST_TYPE, "PARTIAL",
+                        "initiative", REQUEST_TYPE, "PARTIAL",
                         0, 20, "requestDate", "DESC"
                 )))
                 .assertNext(result -> {
@@ -94,7 +94,7 @@ class FileProcessingRequestServiceImplTest {
                 .verifyComplete();
 
         verify(fileProcessingRequestPort).findFileProcessingRequests(
-                eq(null), eq("initiative"), eq(REQUEST_TYPE), eq("PARTIAL"), any(Pageable.class)
+                eq("initiative"), eq(REQUEST_TYPE), eq("PARTIAL"), any(Pageable.class)
         );
     }
 
@@ -112,14 +112,14 @@ class FileProcessingRequestServiceImplTest {
                 .build();
 
         when(fileProcessingRequestPort.findFileProcessingRequests(
-                 eq(null), eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
+                eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
         )).thenReturn(Flux.just(row));
         when(fileProcessingRequestPort.countFileProcessingRequests(
-                null, "initiative", REQUEST_TYPE, null
+                "initiative", REQUEST_TYPE, null
         )).thenReturn(Mono.just(1L));
 
         StepVerifier.create(service.getFileProcessingRequests(query(
-                        null, "initiative", REQUEST_TYPE, null,
+                        "initiative", REQUEST_TYPE, null,
                         0, 20, null, null
                 )))
                 .assertNext(result -> assertEquals(null, result.getFileProcessingRequests().getFirst().getReportFileName()))
@@ -129,64 +129,64 @@ class FileProcessingRequestServiceImplTest {
     @Test
     void shouldThrowWhenRequestTypeIsNotSupported() {
         FileProcessingRequestQuery request = query(
-                null, "initiative", "TRANSACTIONS_FORFEIT", null,
+                "initiative", "TRANSACTIONS_FORFEIT", null,
                 0, 20, null, null
         );
 
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
+        assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldThrowWhenRequestTypeIsMissing() {
         FileProcessingRequestQuery request = query(
-                null, "initiative", "   ", null,
+                "initiative", "   ", null,
                 0, 20, null, null
         );
 
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
+        assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldThrowWhenHeadersAreMissing() {
         FileProcessingRequestQuery request = query(
-                null, "initiative", REQUEST_TYPE, null,
+                "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
         );
 
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
+        assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldThrowWhenMerchantAndOrganizationRoleCoexist() {
         FileProcessingRequestQuery request = query(
-                "L2", "initiative", REQUEST_TYPE, null,
+                "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
         );
 
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
+        assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldThrowWhenOrganizationRoleIsInvalid() {
         FileProcessingRequestQuery request = query(
-                "invalid-role", "initiative", REQUEST_TYPE, null,
+                "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
         );
 
-        assertThrows(ClientExceptionWithBody.class, () -> service.getFileProcessingRequests(request));
+        assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
     }
 
     @Test
     void shouldUseDefaultSortAndDirectionWhenMissing() {
         when(fileProcessingRequestPort.findFileProcessingRequests(
-                eq("l2"), eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
+                eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
         )).thenReturn(Flux.empty());
         when(fileProcessingRequestPort.countFileProcessingRequests(
-                "l2", "initiative", REQUEST_TYPE, null
+                "initiative", REQUEST_TYPE, null
         )).thenReturn(Mono.just(0L));
 
         StepVerifier.create(service.getFileProcessingRequests(query(
-                        "l2", "initiative", REQUEST_TYPE, null,
+                        "initiative", REQUEST_TYPE, null,
                         0, 10, null, "unexpected"
                 )))
                 .assertNext(result -> {
@@ -197,7 +197,7 @@ class FileProcessingRequestServiceImplTest {
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(fileProcessingRequestPort, times(1)).findFileProcessingRequests(
-                eq("l2"), eq("initiative"), eq(REQUEST_TYPE), eq(null), pageableCaptor.capture()
+                eq("initiative"), eq(REQUEST_TYPE), eq(null), pageableCaptor.capture()
         );
 
         Pageable captured = pageableCaptor.getValue();
@@ -212,16 +212,17 @@ class FileProcessingRequestServiceImplTest {
         FileProcessingRequest request = FileProcessingRequest.builder()
                 .id("request-1")
                 .initiativeId("initiative")
+                .merchantId("merchant-1")
                 .requestFileName("input.csv")
                 .build();
 
         when(fileProcessingRequestPort.findFileProcessingRequestById(
-                null, "initiative", "request-1"
+                "initiative", "request-1"
         )).thenReturn(Mono.just(request));
-        when(fileProcessingStorageClient.getFileSignedUrl("initiative/initiative/file-processing/request-1/request/input.csv"))
+        when(fileProcessingStorageClient.getFileSignedUrl("initiative/initiative/merchant/merchant-1/revoked/request-1/input.csv"))
                 .thenReturn(Mono.just("https://signed-url"));
 
-        StepVerifier.create(service.downloadRequestFile(null, "initiative", "request-1"))
+        StepVerifier.create(service.downloadRequestFile("initiative", "request-1"))
                 .assertNext(result -> assertEquals("https://signed-url", result.getUrl()))
                 .verifyComplete();
     }
@@ -229,11 +230,11 @@ class FileProcessingRequestServiceImplTest {
     @Test
     void shouldThrowWhenRequestFileIsNotFound() {
         when(fileProcessingRequestPort.findFileProcessingRequestById(
-                null, "initiative", "request-1"
+                "initiative", "request-1"
         )).thenReturn(Mono.empty());
 
-        StepVerifier.create(service.downloadRequestFile(null, "initiative", "request-1"))
-                .expectError(ClientExceptionWithBody.class)
+        StepVerifier.create(service.downloadRequestFile("initiative", "request-1"))
+                .expectError(ServiceException.class)
                 .verify();
     }
 
@@ -246,11 +247,11 @@ class FileProcessingRequestServiceImplTest {
                 .build();
 
         when(fileProcessingRequestPort.findFileProcessingRequestById(
-                null, "initiative", "request-1"
+                "initiative", "request-1"
         )).thenReturn(Mono.just(request));
 
-        StepVerifier.create(service.downloadRequestFile(null, "initiative", "request-1"))
-                .expectError(ClientExceptionWithBody.class)
+        StepVerifier.create(service.downloadRequestFile("initiative", "request-1"))
+                .expectError(ServiceException.class)
                 .verify();
     }
 
@@ -259,16 +260,17 @@ class FileProcessingRequestServiceImplTest {
         FileProcessingRequest request = FileProcessingRequest.builder()
                 .id("request-1")
                 .initiativeId("initiative")
+                .merchantId("merchant-1")
                 .reportFileName("errors.csv")
                 .build();
 
         when(fileProcessingRequestPort.findFileProcessingRequestById(
-                null, "initiative", "request-1"
+                "initiative", "request-1"
         )).thenReturn(Mono.just(request));
-        when(fileProcessingStorageClient.getFileSignedUrl("initiative/initiative/file-processing/request-1/report/errors.csv"))
+        when(fileProcessingStorageClient.getFileSignedUrl("initiative/initiative/merchant/merchant-1/revoked/request-1/errors.csv"))
                 .thenReturn(Mono.just("https://signed-report-url"));
 
-        StepVerifier.create(service.downloadReportFile(null, "initiative", "request-1"))
+        StepVerifier.create(service.downloadReportFile("initiative", "request-1"))
                 .assertNext(result -> assertEquals("https://signed-report-url", result.getUrl()))
                 .verifyComplete();
     }
@@ -282,11 +284,11 @@ class FileProcessingRequestServiceImplTest {
                 .build();
 
         when(fileProcessingRequestPort.findFileProcessingRequestById(
-                null, "initiative", "request-1"
+                "initiative", "request-1"
         )).thenReturn(Mono.just(request));
 
-        StepVerifier.create(service.downloadReportFile(null, "initiative", "request-1"))
-                .expectError(ClientExceptionWithBody.class)
+        StepVerifier.create(service.downloadReportFile("initiative", "request-1"))
+                .expectError(ServiceException.class)
                 .verify();
     }
 
@@ -359,7 +361,7 @@ class FileProcessingRequestServiceImplTest {
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
-                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_INVALID_FORMAT, ex.getCode());
                 })
                 .verify();
@@ -371,7 +373,7 @@ class FileProcessingRequestServiceImplTest {
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
-                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_INVALID_HEADER, ex.getCode());
                 })
                 .verify();
@@ -383,7 +385,7 @@ class FileProcessingRequestServiceImplTest {
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
-                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_EMPTY_FILE, ex.getCode());
                 })
                 .verify();
@@ -395,7 +397,7 @@ class FileProcessingRequestServiceImplTest {
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
-                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_INCONSISTENT_MERCHANT_ID, ex.getCode());
                 })
                 .verify();
@@ -410,7 +412,7 @@ class FileProcessingRequestServiceImplTest {
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
-                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_MERCHANT_NOT_FOUND, ex.getCode());
                 })
                 .verify();
@@ -430,7 +432,7 @@ class FileProcessingRequestServiceImplTest {
 
         StepVerifier.create(limitedService.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
-                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_FILE_LIMIT_EXCEEDED, ex.getCode());
                 })
                 .verify();
@@ -440,7 +442,7 @@ class FileProcessingRequestServiceImplTest {
     void shouldFailWhenUploadRequestTypeIsInvalid() {
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", "WRONG", null))
                 .expectErrorSatisfies(error -> {
-                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_INVALID_REQUEST_TYPE, ex.getCode());
                 })
                 .verify();
@@ -456,7 +458,7 @@ class FileProcessingRequestServiceImplTest {
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
-                    ClientExceptionWithBody ex = (ClientExceptionWithBody) error;
+                    ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_TECHNICAL_ERROR, ex.getCode());
                 })
                 .verify();
@@ -474,7 +476,7 @@ class FileProcessingRequestServiceImplTest {
         when(fileProcessingStorageClient.deleteIfExists(anyString())).thenReturn(Mono.just(true));
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
-                .expectError(ClientExceptionWithBody.class)
+                .expectError(ServiceException.class)
                 .verify();
 
         verify(fileProcessingStorageClient).deleteIfExists(anyString());
@@ -497,7 +499,7 @@ class FileProcessingRequestServiceImplTest {
         when(fileProcessingStorageClient.deleteIfExists(anyString())).thenReturn(Mono.just(true));
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
-                .expectError(ClientExceptionWithBody.class)
+                .expectError(ServiceException.class)
                 .verify();
 
         verify(fileProcessingRequestPort).deleteFileProcessingRequestById("request-id");
@@ -533,7 +535,6 @@ class FileProcessingRequestServiceImplTest {
     }
 
     private static FileProcessingRequestQuery query(
-            String organizationRole,
             String initiativeId,
             String requestType,
             String status,
@@ -543,7 +544,6 @@ class FileProcessingRequestServiceImplTest {
             String direction
     ) {
         return new FileProcessingRequestQuery(
-                organizationRole,
                 initiativeId,
                 requestType,
                 status,

@@ -11,13 +11,11 @@ public interface FileProcessingRequestService {
     Mono<FileProcessingRequestListDTO> getFileProcessingRequests(FileProcessingRequestQuery query);
 
     Mono<DownloadFileResponseDTO> downloadRequestFile(
-            String organizationRole,
             String initiativeId,
             String requestId
     );
 
     Mono<DownloadFileResponseDTO> downloadReportFile(
-            String organizationRole,
             String initiativeId,
             String requestId
     );

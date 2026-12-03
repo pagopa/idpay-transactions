@@ -32,7 +32,6 @@ class FileProcessingRequestControllerImplTest {
     void shouldDelegateToService() {
         FileProcessingRequestListDTO expected = FileProcessingRequestListDTO.builder().page(0).size(20).build();
         FileProcessingRequestQuery expectedQuery = new FileProcessingRequestQuery(
-                null,
                 "initiative",
                 REQUEST_TYPE,
                 "PARTIAL",
@@ -45,7 +44,6 @@ class FileProcessingRequestControllerImplTest {
         when(fileProcessingRequestService.getFileProcessingRequests(expectedQuery)).thenReturn(Mono.just(expected));
 
         FileProcessingRequestListDTO result = controller.getFileProcessingRequests(
-                null,
                 "initiative",
                 REQUEST_TYPE,
                 "PARTIAL",
@@ -65,17 +63,16 @@ class FileProcessingRequestControllerImplTest {
                 .url("https://signed-url")
                 .build();
 
-        when(fileProcessingRequestService.downloadRequestFile( null, "initiative", "request-1"))
+        when(fileProcessingRequestService.downloadRequestFile("initiative", "request-1"))
                 .thenReturn(Mono.just(expected));
 
         DownloadFileResponseDTO result = controller.downloadRequestFile(
-                null,
                 "initiative",
                 "request-1"
         ).block();
 
         assertSame(expected, result);
-        verify(fileProcessingRequestService).downloadRequestFile( null, "initiative", "request-1");
+        verify(fileProcessingRequestService).downloadRequestFile("initiative", "request-1");
     }
 
     @Test
@@ -84,17 +81,16 @@ class FileProcessingRequestControllerImplTest {
                 .url("https://signed-report-url")
                 .build();
 
-        when(fileProcessingRequestService.downloadReportFile(null, "initiative", "request-1"))
+        when(fileProcessingRequestService.downloadReportFile("initiative", "request-1"))
                 .thenReturn(Mono.just(expected));
 
         DownloadFileResponseDTO result = controller.downloadReportFile(
-                null,
                 "initiative",
                 "request-1"
         ).block();
 
         assertSame(expected, result);
-        verify(fileProcessingRequestService).downloadReportFile(null, "initiative", "request-1");
+        verify(fileProcessingRequestService).downloadReportFile("initiative", "request-1");
     }
 
     @Test

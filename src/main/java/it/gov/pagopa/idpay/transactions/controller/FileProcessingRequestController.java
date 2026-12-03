@@ -13,7 +13,6 @@ public interface FileProcessingRequestController {
 
     @GetMapping("/initiatives/{initiativeId}/file-processing-requests")
     Mono<FileProcessingRequestListDTO> getFileProcessingRequests(
-            @RequestHeader(value = "x-organization-role", required = false) String organizationRole,
             @PathVariable("initiativeId") String initiativeId,
             @RequestParam("requestType") String requestType,
             @RequestParam(value = "status", required = false) String status,
@@ -25,14 +24,12 @@ public interface FileProcessingRequestController {
 
     @GetMapping("/initiatives/{initiativeId}/file-processing-requests/{requestId}/request-file/download")
     Mono<DownloadFileResponseDTO> downloadRequestFile(
-            @RequestHeader(value = "x-organization-role", required = false) String organizationRole,
             @PathVariable("initiativeId") String initiativeId,
             @PathVariable("requestId") String requestId
     );
 
     @GetMapping("/initiatives/{initiativeId}/file-processing-requests/{requestId}/report-file/download")
     Mono<DownloadFileResponseDTO> downloadReportFile(
-            @RequestHeader(value = "x-organization-role", required = false) String organizationRole,
             @PathVariable("initiativeId") String initiativeId,
             @PathVariable("requestId") String requestId
     );

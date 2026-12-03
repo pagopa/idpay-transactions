@@ -8,7 +8,6 @@ import reactor.core.publisher.Mono;
 public interface FileProcessingRequestPort {
 
     Flux<FileProcessingRequest> findFileProcessingRequests(
-            String organizationRole,
             String initiativeId,
             String requestType,
             String status,
@@ -16,14 +15,12 @@ public interface FileProcessingRequestPort {
     );
 
     Mono<Long> countFileProcessingRequests(
-            String organizationRole,
             String initiativeId,
             String requestType,
             String status
     );
 
     Mono<FileProcessingRequest> findFileProcessingRequestById(
-            String organizationRole,
             String initiativeId,
             String requestId
     );
