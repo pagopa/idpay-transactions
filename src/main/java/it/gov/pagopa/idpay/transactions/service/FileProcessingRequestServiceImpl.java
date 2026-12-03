@@ -175,6 +175,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             FilePart file
     ) {
         return Mono.defer(() -> {
+                    String operatorLevel = resolveOperatorLevel(organizationRole);
                     validateUploadRequestType(requestType);
                     validateFileExtension(file);
 
@@ -185,7 +186,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                                 return loadMerchant(csvValidationResult.merchantId(), initiativeId)
                                         .flatMap(merchantDetail -> persistAndTrigger(
                                                 initiativeId,
-                                                resolveOperatorLevel(organizationRole),
+                                                operatorLevel,
                                                 requestType,
                                                 originalFileName,
                                                 csvValidationResult.rows(),
@@ -424,8 +425,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
     private Mono<MerchantDetailDTO> loadMerchant(String merchantId, String initiativeId) {
         return merchantRestClient.getMerchantDetail(merchantId, initiativeId)
-                .switchIfEmpty(Mono.error(new FileProcessingMerchantNotFoundException(ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND)))
-                .onErrorResume(throwable -> Mono.error(new FileProcessingMerchantNotFoundException(ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND)));
+                .switchIfEmpty(Mono.error(new FileProcessingMerchantNotFoundException(ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND)));
     }
 
     private Throwable toUploadException(Throwable throwable) {
@@ -441,9 +441,20 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     }
 
     private String resolveOperatorLevel(String organizationRole) {
-        if ("operator1".equals(organizationRole)) return RewardBatchAssignee.L1.name();
-        if ("operator2".equals(organizationRole)) return RewardBatchAssignee.L2.name();
-        if ("operator3".equals(organizationRole)) return RewardBatchAssignee.L3.name();
-        return null;
+        if (organizationRole == null || organizationRole.isBlank()) {
+            throw new FileProcessingInvalidOrganizationRoleException(ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE);
+        }
+
+        if ("operator1".equalsIgnoreCase(organizationRole) || RewardBatchAssignee.L1.name().equalsIgnoreCase(organizationRole)) {
+            return RewardBatchAssignee.L1.name();
+        }
+        if ("operator2".equalsIgnoreCase(organizationRole) || RewardBatchAssignee.L2.name().equalsIgnoreCase(organizationRole)) {
+            return RewardBatchAssignee.L2.name();
+        }
+        if ("operator3".equalsIgnoreCase(organizationRole) || RewardBatchAssignee.L3.name().equalsIgnoreCase(organizationRole)) {
+            return RewardBatchAssignee.L3.name();
+        }
+
+        throw new FileProcessingInvalidOrganizationRoleException(ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE);
     }
 }
