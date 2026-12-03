@@ -80,7 +80,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     private static final String CSV_DELIMITER_COMMA = ",";
     private static final String CSV_DELIMITER_SEMICOLON = ";";
     private static final int EXPECTED_COLUMNS = 3;
-    private static final DateTimeFormatter FILE_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("ddMMyyyy_HHmmssSSS");
+    private static final DateTimeFormatter FILE_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("ddMMyy_hhmm");
     private static final String REQUEST_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/request/%s";
     private static final String REPORT_FILE_BLOB_PATH_FORMAT = "initiative/%s/file-processing/%s/report/%s";
 
