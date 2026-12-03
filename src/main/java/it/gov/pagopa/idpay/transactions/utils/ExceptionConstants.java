@@ -39,6 +39,8 @@ public final class ExceptionConstants {
         public static final String INVALID_REPORT_TYPE = "INVALID_REPORT_TYPE";
         public static final String REPORT_TYPE_REQUIRED = "REPORT_TYPE_REQUIRED";
         public static final String MERCHANT_ID_REQUIRED = "MERCHANT_ID_REQUIRED";
+        public static final String MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY = "MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY";
+        public static final String MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST = "MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST";
         public static final String FILE_PROCESSING_REQUEST_NOT_FOUND = "FILE_PROCESSING_REQUEST_NOT_FOUND";
         public static final String FILE_PROCESSING_REQUEST_MISSING_FILENAME = "FILE_PROCESSING_REQUEST_MISSING_FILENAME";
         public static final String FILE_PROCESSING_REPORT_NOT_FOUND = "FILE_PROCESSING_REPORT_NOT_FOUND";
@@ -105,6 +107,8 @@ public final class ExceptionConstants {
         public static final String ERROR_MESSAGE_REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE = "Reward batch  %s not APPROVED or REFUNDABLE";
 
         public static final String ERROR_MESSAGE_MERCHANT_ID_MANDATORY = "Merchant information is missing";
+        public static final String ERROR_MESSAGE_MERCHANT_ID_OR_ORGANIZATION_ROLE_ARE_MANDATORY = "MerchantId or OrganizationRole must be provided";
+        public static final String ERROR_MESSAGE_MERCHANT_ID_AND_ORGANIZATION_ROLE_CANNOT_COEXIST = "Only one between merchantId and organizationRole must be provided";
         public static final String ERROR_MESSAGE_PREVIOUS_BATCH_TO_APPROVE = "Is not possible to approve batch %s because there are previous Batch to approve";
         public static final String ERROR_MESSAGE_NOT_FOUND_REWARD_BATCH_SENT = "No reward batches found with status SENT";
         public static final String ERROR_MESSAGE_REWARD_BATCH_ALREADY_SENT = "Reward batch has already been sent";
@@ -121,7 +125,7 @@ public final class ExceptionConstants {
         public static final String ERROR_MESSAGE_REPORT_MISSING_FILENAME = "The report %s does not have an associated file name and cannot be downloaded";
         public static final String ERROR_MESSAGE_REPORT_NOT_GENERATED = "The report %s is not generated yet and cannot be downloaded";
         public static final String ERROR_MESSAGE_INVALID_REPORT_TYPE = "Unsupported ReportType";
-        public static final String ERROR_MESSAGE_REPORT_TYPE_REQUIRED = "ReportType is mandatory";
+        public static final String ERROR_MESSAGE_REPORT_TYPE_REQUIRED = "ReportType is mandatory when merchantId is not provided";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_NOT_FOUND = "File processing request %s not found for initiative %s";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_MISSING_FILENAME = "The file processing request %s does not have an associated request file name and cannot be downloaded";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_REPORT_NOT_FOUND = "The file processing request %s does not have an associated report file and cannot be downloaded";
