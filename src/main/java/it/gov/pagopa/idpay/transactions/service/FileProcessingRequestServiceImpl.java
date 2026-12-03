@@ -436,6 +436,10 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
     private Mono<MerchantDetailDTO> loadMerchant(String merchantId, String initiativeId) {
         return merchantRestClient.getMerchantDetail(merchantId, initiativeId)
+                .onErrorMap(ClientExceptionWithBody.class, error ->
+                        error.getHttpStatus() == org.springframework.http.HttpStatus.NOT_FOUND
+                                ? new FileProcessingMerchantNotFoundException(ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND)
+                                : error)
                 .switchIfEmpty(Mono.error(new FileProcessingMerchantNotFoundException(ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND)));
     }
 
