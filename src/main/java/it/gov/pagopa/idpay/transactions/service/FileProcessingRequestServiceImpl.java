@@ -76,17 +76,17 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     @Override
     public Mono<FileProcessingRequestListDTO> getFileProcessingRequests(FileProcessingRequestQuery query) {
         if (query.requestType() == null || query.requestType().isBlank()) {
-            throw new FileProcessingRequestTypeRequiredException(ERROR_MESSAGE_REPORT_TYPE_REQUIRED);
+            throw new FileProcessingRequestTypeRequiredException(ERROR_MESSAGE_FILE_PROCESSING_REQUEST_TYPE_REQUIRED);
         }
 
         if (!SUPPORTED_REQUEST_TYPE.equalsIgnoreCase(query.requestType())) {
-            throw new FileProcessingInvalidReportTypeException(ERROR_MESSAGE_INVALID_REPORT_TYPE);
+            throw new FileProcessingInvalidReportTypeException(ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST_TYPE);
         }
 
         Sort.Direction sortDirection = Sort.Direction.fromOptionalString(query.direction()).orElse(Sort.Direction.DESC);
         String sortField = (query.sort() == null || query.sort().isBlank()) ? DEFAULT_SORT_FIELD : query.sort();
         if (query.page() < 0 || query.size() < 1) {
-            throw new FileProcessingInvalidPageRequestException("page must be non-negative and size must be greater than zero");
+            throw new FileProcessingInvalidPageRequestException(ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST);
         }
         PageRequest pageable = PageRequest.of(query.page(), query.size(), Sort.by(sortDirection, sortField));
 

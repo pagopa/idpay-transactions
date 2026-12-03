@@ -51,6 +51,8 @@ public final class ExceptionConstants {
         public static final String FILE_PROCESSING_INCONSISTENT_MERCHANT_ID = "FILE_PROCESSING_INCONSISTENT_MERCHANT_ID";
         public static final String FILE_PROCESSING_MERCHANT_NOT_FOUND = "FILE_PROCESSING_MERCHANT_NOT_FOUND";
         public static final String FILE_PROCESSING_INVALID_REQUEST_TYPE = "FILE_PROCESSING_INVALID_REQUEST_TYPE";
+        public static final String FILE_PROCESSING_REQUEST_TYPE_REQUIRED = "FILE_PROCESSING_REQUEST_TYPE_REQUIRED";
+        public static final String FILE_PROCESSING_INVALID_REQUEST = "FILE_PROCESSING_INVALID_REQUEST";
         public static final String FILE_PROCESSING_TECHNICAL_ERROR = "FILE_PROCESSING_TECHNICAL_ERROR";
 
         public static final String ROLE_NOT_ALLOWED_FOR_L1_PROMOTION = "ROLE_NOT_ALLOWED_FOR_L1_PROMOTION";
@@ -136,6 +138,8 @@ public final class ExceptionConstants {
         public static final String ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID = "Il merchantId deve essere uguale in tutte le righe del file";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_MERCHANT_NOT_FOUND = "Il merchantId indicato nel file non corrisponde a un esercente esistente";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST_TYPE = "Il tipo di richiesta non e' valido";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_REQUEST_TYPE_REQUIRED = "Il requestType e' obbligatorio";
+        public static final String ERROR_MESSAGE_FILE_PROCESSING_INVALID_REQUEST = "page must be non-negative and size must be greater than zero";
         public static final String ERROR_MESSAGE_FILE_PROCESSING_TECHNICAL_ERROR = "Si e' verificato un problema tecnico. Riprova piu' tardi";
     }
 }
