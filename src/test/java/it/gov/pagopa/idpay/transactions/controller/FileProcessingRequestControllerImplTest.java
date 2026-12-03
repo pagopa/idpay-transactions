@@ -14,8 +14,7 @@ import org.springframework.http.codec.multipart.FilePart;
 import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class FileProcessingRequestControllerImplTest {
@@ -95,7 +94,7 @@ class FileProcessingRequestControllerImplTest {
 
     @Test
     void shouldDelegateUploadToService() {
-        FilePart filePart = org.mockito.Mockito.mock(FilePart.class);
+        FilePart filePart = mock(FilePart.class);
         FileProcessingUploadResponseDTO expected = FileProcessingUploadResponseDTO.builder()
                 .id("request-id")
                 .status("IN_PROCESS")

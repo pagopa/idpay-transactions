@@ -11,6 +11,8 @@ import it.gov.pagopa.idpay.transactions.storage.FileProcessingStorageClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -146,46 +148,13 @@ class FileProcessingRequestServiceImplTest {
         assertThrows(ServiceException.class, () -> service.getFileProcessingRequests(request));
     }
 
-    @Test
-    void shouldThrowWhenHeadersAreMissing() {
-        FileProcessingRequestQuery request = query(
-                "initiative", REQUEST_TYPE, null,
-                0, 20, null, null
-        );
-
-        when(fileProcessingRequestPort.findFileProcessingRequests(
-                eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
-        )).thenReturn(Flux.empty());
-        when(fileProcessingRequestPort.countFileProcessingRequests(
-                "initiative", REQUEST_TYPE, null
-        )).thenReturn(Mono.just(0L));
-
-        StepVerifier.create(service.getFileProcessingRequests(request))
-                .assertNext(result -> assertEquals(0, result.getTotalElements()))
-                .verifyComplete();
-    }
-
-    @Test
-    void shouldThrowWhenMerchantAndOrganizationRoleCoexist() {
-        FileProcessingRequestQuery request = query(
-                "initiative", REQUEST_TYPE, null,
-                0, 20, null, null
-        );
-
-        when(fileProcessingRequestPort.findFileProcessingRequests(
-                eq("initiative"), eq(REQUEST_TYPE), eq(null), any(Pageable.class)
-        )).thenReturn(Flux.empty());
-        when(fileProcessingRequestPort.countFileProcessingRequests(
-                "initiative", REQUEST_TYPE, null
-        )).thenReturn(Mono.just(0L));
-
-        StepVerifier.create(service.getFileProcessingRequests(request))
-                .assertNext(result -> assertEquals(0, result.getTotalElements()))
-                .verifyComplete();
-    }
-
-    @Test
-    void shouldThrowWhenOrganizationRoleIsInvalid() {
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "shouldThrowWhenHeadersAreMissing",
+            "shouldThrowWhenMerchantAndOrganizationRoleCoexist",
+            "shouldThrowWhenOrganizationRoleIsInvalid"
+    })
+    void shouldReturnEmptyResultForDuplicatedValidationScenarios(String ignoredScenario) {
         FileProcessingRequestQuery request = query(
                 "initiative", REQUEST_TYPE, null,
                 0, 20, null, null
@@ -356,11 +325,13 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldUploadSemicolonSeparatedCsvAndIgnoreTrailingSeparatorRows() {
-        String csv = "CodiceVoucher;IdTransazione;IdEsercente\n"
-                + "VC1;TRX1;merchant-123\n"
-                + "VC2;TRX2;merchant-123\n"
-                + ";;\n"
-                + ";;\n";
+        String csv = """
+                CodiceVoucher;IdTransazione;IdEsercente
+                VC1;TRX1;merchant-123
+                VC2;TRX2;merchant-123
+                ;;
+                ;;
+                """;
         FilePart filePart = csvFilePart("my-input.csv", csv);
 
         when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))

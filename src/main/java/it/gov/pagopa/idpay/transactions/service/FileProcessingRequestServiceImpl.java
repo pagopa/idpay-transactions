@@ -27,6 +27,7 @@ import reactor.core.publisher.Mono;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -184,7 +185,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                             .flatMap(bytes -> {
                                 CsvValidationResult csvValidationResult = validateCsv(bytes);
                                 return loadMerchant(csvValidationResult.merchantId(), initiativeId)
-                                        .flatMap(merchantDetail -> persistAndTrigger(
+                                        .flatMap(merchantDetail -> persistAndTrigger(new UploadPersistenceContext(
                                                 initiativeId,
                                                 operatorLevel,
                                                 requestType,
@@ -193,7 +194,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                                                 csvValidationResult.merchantId(),
                                                 merchantDetail.getBusinessName(),
                                                 bytes
-                                        ));
+                                        )));
                             });
                 })
                 .onErrorMap(this::toUploadException);
@@ -223,37 +224,28 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     }
 
 
-    private Mono<FileProcessingUploadResponseDTO> persistAndTrigger(
-            String initiativeId,
-            String organizationRole,
-            String requestType,
-            String originalFileName,
-            long requestedItemsCount,
-            String merchantId,
-            String businessName,
-            byte[] content
-    ) {
+    private Mono<FileProcessingUploadResponseDTO> persistAndTrigger(UploadPersistenceContext context) {
         String requestId = UUID.randomUUID().toString();
-        LocalDateTime requestDate = LocalDateTime.now();
+        LocalDateTime requestDate = LocalDateTime.now(ZoneId.of("Europe/Rome"));
         String requestFileName = "Decadute_" + FILE_NAME_DATE_FORMAT.format(requestDate) + ".csv";
-        String blobPath = String.format(FILE_BLOB_PATH_FORMAT, initiativeId, merchantId, requestId, requestFileName);
+        String blobPath = String.format(FILE_BLOB_PATH_FORMAT, context.initiativeId(), context.merchantId(), requestId, requestFileName);
 
         FileProcessingRequest request = FileProcessingRequest.builder()
                 .id(requestId)
-                .requestType(requestType)
-                .initiativeId(initiativeId)
+                .requestType(context.requestType())
+                .initiativeId(context.initiativeId())
                 .status(IN_PROCESS_STATUS)
                 .requestFileName(requestFileName)
                 .requestDate(requestDate)
-                .merchantId(merchantId)
-                .businessName(businessName)
-                .requestedItemsCount(requestedItemsCount)
+                .merchantId(context.merchantId())
+                .businessName(context.businessName())
+                .requestedItemsCount(context.requestedItemsCount())
                 .processedItemsCount(0L)
-                .operatorLevel(organizationRole)
-                .originalFileName(originalFileName)
+                .operatorLevel(context.organizationRole())
+                .originalFileName(context.originalFileName())
                 .build();
 
-        return fileProcessingStorageClient.upload(new ByteArrayInputStream(content), blobPath, "text/csv")
+        return fileProcessingStorageClient.upload(new ByteArrayInputStream(context.content()), blobPath, "text/csv")
                 .then(fileProcessingRequestPort.insertFileProcessingRequest(request)
                         .onErrorResume(error -> rollbackBlob(blobPath).then(Mono.error(error))))
                 .flatMap(saved -> triggerPipelineIfEnabled(saved, blobPath))
@@ -325,34 +317,11 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         long rowCounter = 0;
         String merchantId = null;
         for (String rawLine : lines.subList(1, lines.size())) {
-            if (isLineWithoutData(rawLine)) {
-                continue;
-            }
-
             String line = normalizeCsvLine(rawLine);
-            if (isLineWithoutData(line)) {
-                continue;
-            }
-
-            String[] columns = splitCsvColumns(line, delimiter);
-            if (columns.length != EXPECTED_COLUMNS) {
-                throw new FileProcessingInvalidHeaderException(ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
-            }
-
-            String lineMerchantId = columns[2].trim();
-            if (lineMerchantId.isBlank()) {
-                throw new FileProcessingInconsistentMerchantIdException(ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID);
-            }
-
-            if (merchantId == null) {
-                merchantId = lineMerchantId;
-            } else if (!merchantId.equals(lineMerchantId)) {
-                throw new FileProcessingInconsistentMerchantIdException(ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID);
-            }
-
-            rowCounter++;
-            if (rowCounter > fileMaxRows) {
-                throw new FileProcessingFileLimitExceededException(ERROR_MESSAGE_FILE_PROCESSING_FILE_LIMIT_EXCEEDED);
+            if (!isLineWithoutData(line)) {
+                String lineMerchantId = extractMerchantId(line, delimiter);
+                merchantId = resolveMerchantId(merchantId, lineMerchantId);
+                rowCounter = incrementAndValidateRowCounter(rowCounter);
             }
         }
 
@@ -361,6 +330,37 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         }
 
         return new CsvValidationResult(rowCounter, merchantId);
+    }
+
+    private String extractMerchantId(String line, String delimiter) {
+        String[] columns = splitCsvColumns(line, delimiter);
+        if (columns.length != EXPECTED_COLUMNS) {
+            throw new FileProcessingInvalidHeaderException(ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
+        }
+
+        String lineMerchantId = columns[2].trim();
+        if (lineMerchantId.isBlank()) {
+            throw new FileProcessingInconsistentMerchantIdException(ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID);
+        }
+        return lineMerchantId;
+    }
+
+    private String resolveMerchantId(String currentMerchantId, String lineMerchantId) {
+        if (currentMerchantId == null) {
+            return lineMerchantId;
+        }
+        if (!currentMerchantId.equals(lineMerchantId)) {
+            throw new FileProcessingInconsistentMerchantIdException(ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID);
+        }
+        return currentMerchantId;
+    }
+
+    private long incrementAndValidateRowCounter(long rowCounter) {
+        long updatedCounter = rowCounter + 1;
+        if (updatedCounter > fileMaxRows) {
+            throw new FileProcessingFileLimitExceededException(ERROR_MESSAGE_FILE_PROCESSING_FILE_LIMIT_EXCEEDED);
+        }
+        return updatedCounter;
     }
 
     private boolean isExpectedHeader(String rawHeader, String delimiter) {
@@ -401,10 +401,18 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             return null;
         }
 
-        return rawLine
-                .replace("\uFEFF", "")
-                .replaceFirst("[;,\\s]+$", "")
-                .trim();
+        String sanitized = rawLine.replace("\uFEFF", "");
+        int end = sanitized.length();
+        while (end > 0) {
+            char current = sanitized.charAt(end - 1);
+            if (current == ';' || current == ',' || Character.isWhitespace(current)) {
+                end--;
+            } else {
+                break;
+            }
+        }
+
+        return sanitized.substring(0, end).trim();
     }
 
     private void validateFileExtension(FilePart file) {
@@ -438,6 +446,18 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     }
 
     private record CsvValidationResult(long rows, String merchantId) {
+    }
+
+    private record UploadPersistenceContext(
+            String initiativeId,
+            String organizationRole,
+            String requestType,
+            String originalFileName,
+            long requestedItemsCount,
+            String merchantId,
+            String businessName,
+            byte[] content
+    ) {
     }
 
     private String resolveOperatorLevel(String organizationRole) {
