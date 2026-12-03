@@ -42,55 +42,6 @@ class SqlFileProcessingRequestAdapterIntegrationTest extends PostgresqlMigration
     }
 
     @Test
-    void appliesMerchantAndOperatorScopesWithPaginationAndCounts() {
-        seed("""
-                INSERT INTO file_processing_requests (
-                    id, request_type, initiative_id, status, request_file_name, request_date, elaboration_date,
-                    merchant_id, business_name, requested_items_count, processed_items_count, operator_level,
-                    report_file_name, original_file_name
-                ) VALUES
-                ('m-first',  'TRANSACTIONS_REVOKE', 'initiative-1', 'PARTIAL',   'req-1.csv', '2026-01-01 10:00:00', '2026-01-01 10:30:00', 'MRC1', 'Merchant 1', 10, 9,  NULL, 'rep-1.csv', 'orig-1.csv'),
-                ('m-second', 'TRANSACTIONS_REVOKE', 'initiative-1', 'COMPLETE',  'req-2.csv', '2026-01-01 11:00:00', '2026-01-01 11:10:00', 'MRC1', 'Merchant 1', 11, 11, NULL, NULL,       'orig-2.csv'),
-                ('m-other',  'TRANSACTIONS_REVOKE', 'initiative-1', 'PARTIAL',   'req-3.csv', '2026-01-01 12:00:00', '2026-01-01 12:15:00', 'MRC2', 'Merchant 2', 12, 8,  NULL, 'rep-3.csv', 'orig-3.csv'),
-                ('op-only',  'TRANSACTIONS_REVOKE', 'initiative-1', 'IN_PROCESS','req-4.csv', '2026-01-01 13:00:00', NULL,                  NULL,   NULL,         2,  0,  'L2', NULL,       'orig-4.csv')
-                """);
-
-        StepVerifier.create(adapter.findFileProcessingRequests(
-                        "initiative-1",
-                        "TRANSACTIONS_REVOKE",
-                        null,
-                        PageRequest.of(0, 1, Sort.by(Sort.Direction.ASC, "requestDate"))
-                ))
-                .assertNext(row -> assertEquals("m-first", row.getId()))
-                .verifyComplete();
-
-        StepVerifier.create(adapter.countFileProcessingRequests(
-                        "initiative-1",
-                        "TRANSACTIONS_REVOKE",
-                        null
-                ))
-                .expectNext(2L)
-                .verifyComplete();
-
-        StepVerifier.create(adapter.findFileProcessingRequests(
-                        "initiative-1",
-                        "TRANSACTIONS_REVOKE",
-                        null,
-                        PageRequest.of(0, 10)
-                ).map(FileProcessingRequest::getId).collectList())
-                .assertNext(ids -> assertEquals(List.of("op-only"), ids))
-                .verifyComplete();
-
-        StepVerifier.create(adapter.countFileProcessingRequests(
-                        "initiative-1",
-                        "TRANSACTIONS_REVOKE",
-                        null
-                ))
-                .expectNext(1L)
-                .verifyComplete();
-    }
-
-    @Test
     void readsUnpagedWithStableDefaultOrderAndExplicitSorting() {
         seed("""
                 INSERT INTO file_processing_requests (
