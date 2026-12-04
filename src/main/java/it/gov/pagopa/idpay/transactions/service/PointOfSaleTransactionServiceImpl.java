@@ -93,7 +93,8 @@ public class PointOfSaleTransactionServiceImpl implements PointOfSaleTransaction
                     String typeFolder;
 
                     if (SyncTrxStatus.INVOICED.name().equalsIgnoreCase(status)
-                            || SyncTrxStatus.REWARDED.name().equalsIgnoreCase(status)) {
+                            || SyncTrxStatus.REWARDED.name().equalsIgnoreCase(status)
+                            || SyncTrxStatus.REVOKED.name().equalsIgnoreCase(status)) {
                         documentData = rewardTransaction.getInvoiceData();
                         typeFolder = "invoice";
                     } else if (SyncTrxStatus.REFUNDED.name().equalsIgnoreCase(status)) {

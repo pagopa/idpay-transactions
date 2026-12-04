@@ -1,8 +1,10 @@
 package it.gov.pagopa.idpay.transactions.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import it.gov.pagopa.idpay.transactions.connector.rest.UserRestClient;
@@ -21,10 +23,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -109,6 +113,7 @@ class PointOfSaleTransactionServiceImplTest {
     @CsvSource({
             "INVOICED, invoice, invoice.pdf",
             "REWARDED, invoice, invoice.pdf",
+            "REVOKED, invoice, invoice.pdf",
             "REFUNDED, creditNote, credit-note.pdf"
     })
     void downloadsRetainedInvoiceDocumentsFromTheStatusSpecificStoragePath(
@@ -118,6 +123,9 @@ class PointOfSaleTransactionServiceImplTest {
             transaction.creditNoteData(InvoiceData.builder().filename(filename).build());
         } else {
             transaction.invoiceData(InvoiceData.builder().filename(filename).build());
+            if (SyncTrxStatus.REVOKED.name().equals(status)) {
+                transaction.creditNoteData(InvoiceData.builder().filename("credit-note.pdf").build());
+            }
         }
         when(invoiceLookupPort.findInvoiceTransaction("merchant", "transaction"))
                 .thenReturn(Mono.just(transaction.build()));
@@ -153,6 +161,28 @@ class PointOfSaleTransactionServiceImplTest {
         StepVerifier.create(service.downloadTransactionInvoice("merchant", "pos", "unsupported"))
                 .expectError(ClientExceptionNoBody.class)
                 .verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void revokedInvoiceDownloadRejectsMissingInvoiceDataOrFilenameWithoutCallingStorage(
+            boolean hasInvoiceData) {
+        RewardTransaction transaction = RewardTransaction.builder()
+                .status(SyncTrxStatus.REVOKED.name())
+                .invoiceData(hasInvoiceData ? InvoiceData.builder().docNumber("DOC123").build() : null)
+                .creditNoteData(InvoiceData.builder().filename("credit-note.pdf").build())
+                .build();
+        when(invoiceLookupPort.findInvoiceTransaction("merchant", "transaction"))
+                .thenReturn(Mono.just(transaction));
+
+        StepVerifier.create(service.downloadTransactionInvoice("merchant", "pos", "transaction"))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionNoBody exception = assertInstanceOf(ClientExceptionNoBody.class, error);
+                    assertEquals(HttpStatus.BAD_REQUEST, exception.getHttpStatus());
+                })
+                .verify();
+
+        verifyNoInteractions(invoiceStorageClient);
     }
 
     @Test
