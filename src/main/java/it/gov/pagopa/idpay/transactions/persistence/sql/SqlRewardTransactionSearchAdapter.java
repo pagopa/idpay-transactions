@@ -212,7 +212,8 @@ public class SqlRewardTransactionSearchAdapter implements
                                 .and(REWARD_TRANSACTIONS.STATUS.in(
                                         SyncTrxStatus.REWARDED.name(),
                                         SyncTrxStatus.REFUNDED.name(),
-                                        SyncTrxStatus.INVOICED.name()
+                                        SyncTrxStatus.INVOICED.name(),
+                                        SyncTrxStatus.REVOKED.name()
                                 ))))
                 .map(mapper::fromRecord);
     }
