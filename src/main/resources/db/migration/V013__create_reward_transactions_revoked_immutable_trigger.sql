@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION "idpay-rimborsi".fn_reward_transactions_revoked_immutable()
+CREATE OR REPLACE FUNCTION fn_reward_transactions_revoked_immutable()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -10,10 +10,10 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_reward_transactions_revoked_immutable ON "idpay-rimborsi".reward_transactions;
+DROP TRIGGER IF EXISTS trg_reward_transactions_revoked_immutable ON reward_transactions;
 CREATE TRIGGER trg_reward_transactions_revoked_immutable
     BEFORE UPDATE
-    ON "idpay-rimborsi".reward_transactions
+    ON reward_transactions
     FOR EACH ROW
     WHEN (
         (
@@ -22,4 +22,4 @@ CREATE TRIGGER trg_reward_transactions_revoked_immutable
         )
         AND NEW.* IS DISTINCT FROM OLD.*
     )
-    EXECUTE FUNCTION "idpay-rimborsi".fn_reward_transactions_revoked_immutable();
+    EXECUTE FUNCTION fn_reward_transactions_revoked_immutable();
