@@ -138,7 +138,7 @@ class FileProcessingPipelineServiceImplTest {
         StepVerifier.create(service.triggerFileProcessingPipeline(FileProcessingRequest.builder().id("request-id").build()))
                 .expectErrorSatisfies(error -> {
                     AzureConnectingErrorException exception = (AzureConnectingErrorException) error;
-                    assertEquals("Failed to trigger file-processing ADF pipeline after 1 attempts", exception.getMessage());
+                    assertEquals("File-processing ADF pipeline trigger outcome is uncertain", exception.getMessage());
                     assertEquals("ADF createRun failed. HTTP status: 503", exception.getCause().getMessage());
                     org.junit.jupiter.api.Assertions.assertFalse(exception.isDefinitiveRejection());
                 })

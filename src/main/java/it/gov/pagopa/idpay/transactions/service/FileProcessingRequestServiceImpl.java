@@ -293,11 +293,11 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
     private Mono<FileProcessingRequest> rollbackAfterPipelineFailure(String requestId, String blobPath, Throwable cause) {
         return fileProcessingRequestPort.deleteFileProcessingRequestById(requestId)
+                .then(rollbackBlob(blobPath))
                 .onErrorResume(deleteError -> {
-                    log.warn("[UPLOAD_FILE_PROCESSING_REQUEST] Could not rollback DB row {}", Utilities.sanitizeString(requestId), deleteError);
+                    log.warn("[UPLOAD_FILE_PROCESSING_REQUEST] Could not rollback DB row {}; keeping blob for reconciliation", Utilities.sanitizeString(requestId), deleteError);
                     return Mono.empty();
                 })
-                .then(rollbackBlob(blobPath))
                 .then(Mono.error(cause));
     }
 
