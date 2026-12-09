@@ -126,6 +126,7 @@ public class FileProcessingPipelineServiceImpl implements FileProcessingPipeline
                         }
                     })
                     .retryWhen(Retry.fixedDelay(maxRetries, Duration.ofSeconds(1))
+                            .filter(this::isDefinitiveAdfRejection)
                             .onRetryExhaustedThrow((spec, signal) ->
                                     new AzureConnectingErrorException(
                                             "Failed to trigger file-processing ADF pipeline after " + (maxRetries + 1) + " attempts",
@@ -133,7 +134,14 @@ public class FileProcessingPipelineServiceImpl implements FileProcessingPipeline
                                             !uncertainOutcome.get() && isDefinitiveAdfRejection(signal.failure())
                                     )
                             )
-                    );
+                    )
+                    .onErrorMap(error -> error instanceof AzureConnectingErrorException
+                            ? error
+                            : new AzureConnectingErrorException(
+                                    "File-processing ADF pipeline trigger outcome is uncertain",
+                                    error,
+                                    false
+                            ));
         });
     }
 
