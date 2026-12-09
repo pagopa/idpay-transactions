@@ -16,10 +16,7 @@ CREATE TRIGGER trg_reward_transactions_revoked_immutable
     ON reward_transactions
     FOR EACH ROW
     WHEN (
-        (
-            OLD.status = 'REVOKED'
+        OLD.status = 'REVOKED'
             OR OLD.reward_batch_trx_status = 'REVOKED'
         )
-        AND NEW.* IS DISTINCT FROM OLD.*
-    )
     EXECUTE FUNCTION fn_reward_transactions_revoked_immutable();
