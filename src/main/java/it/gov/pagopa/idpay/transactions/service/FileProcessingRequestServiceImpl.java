@@ -279,7 +279,10 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     }
 
     private boolean shouldRollbackAfterPipelineFailure(Throwable cause) {
-        return !(cause instanceof AzureConnectingErrorException);
+        if (cause instanceof AzureConnectingErrorException azureError) {
+            return azureError.isDefinitiveRejection();
+        }
+        return true;
     }
 
     private Mono<FileProcessingRequest> keepDataAfterUncertainPipelineFailure(String requestId, Throwable cause) {

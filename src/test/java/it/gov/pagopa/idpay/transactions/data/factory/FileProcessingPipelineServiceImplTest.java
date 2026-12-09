@@ -140,6 +140,25 @@ class FileProcessingPipelineServiceImplTest {
                     AzureConnectingErrorException exception = (AzureConnectingErrorException) error;
                     assertEquals("Failed to trigger file-processing ADF pipeline after 1 attempts", exception.getMessage());
                     assertEquals("ADF createRun failed. HTTP status: 503", exception.getCause().getMessage());
+                    org.junit.jupiter.api.Assertions.assertFalse(exception.isDefinitiveRejection());
+                })
+                .verify();
+    }
+
+    @Test
+    void triggerFileProcessingPipelineShouldMarkClientRejectionAsDefinitive() {
+        when(dataFactoryManager.pipelines()).thenReturn(pipelines);
+        when(pipelines.createRunWithResponse(
+                anyString(), anyString(), anyString(), any(), anyBoolean(),
+                any(), anyBoolean(), anyMap(), any()
+        )).thenReturn(response);
+        when(response.getStatusCode()).thenReturn(400);
+
+        StepVerifier.create(service.triggerFileProcessingPipeline(FileProcessingRequest.builder().id("request-id").build()))
+                .expectErrorSatisfies(error -> {
+                    AzureConnectingErrorException exception = (AzureConnectingErrorException) error;
+                    assertEquals("ADF createRun failed. HTTP status: 400", exception.getCause().getMessage());
+                    org.junit.jupiter.api.Assertions.assertTrue(exception.isDefinitiveRejection());
                 })
                 .verify();
     }

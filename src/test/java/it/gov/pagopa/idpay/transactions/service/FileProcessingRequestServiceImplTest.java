@@ -552,6 +552,34 @@ class FileProcessingRequestServiceImplTest {
     }
 
     @Test
+    void shouldRollbackDbAndBlobWhenPipelineTriggerFailsWithDefinitiveAdfRejection() {
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenReturn(Mono.just(mock(Response.class)));
+
+        FileProcessingRequest savedRequest = FileProcessingRequest.builder().id("request-id").build();
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.just(savedRequest));
+        when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.error(new AzureConnectingErrorException(
+                        "definitive rejection",
+                        new RuntimeException("ADF createRun failed. HTTP status: 400"),
+                        true
+                )));
+        when(fileProcessingRequestPort.deleteFileProcessingRequestById("request-id")).thenReturn(Mono.just(1));
+        when(fileProcessingStorageClient.deleteIfExists(anyString())).thenReturn(Mono.just(true));
+
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
+                .expectError(ServiceException.class)
+                .verify();
+
+        verify(fileProcessingRequestPort).deleteFileProcessingRequestById("request-id");
+        verify(fileProcessingStorageClient).deleteIfExists(anyString());
+    }
+
+    @Test
     void shouldSkipPipelineTriggerWhenFeatureFlagIsDisabled() {
         FileProcessingRequestServiceImpl disabledTriggerService = new FileProcessingRequestServiceImpl(
                 fileProcessingRequestPort,

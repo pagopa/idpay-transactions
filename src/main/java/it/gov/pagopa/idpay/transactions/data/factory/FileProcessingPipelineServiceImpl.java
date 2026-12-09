@@ -16,6 +16,8 @@ import reactor.util.retry.Retry;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @Slf4j
@@ -31,6 +33,7 @@ public class FileProcessingPipelineServiceImpl implements FileProcessingPipeline
     private static final String ORIGINAL_FILE_NAME = "originalFileName";
     private static final String MERCHANT_ID = "merchantId";
     private static final String OPERATOR_LEVEL = "operatorLevel";
+    private static final Pattern HTTP_STATUS_PATTERN = Pattern.compile("(?:HTTP status:|Status code)\\s*(\\d{3})");
 
     private final DataFactoryManager dataFactoryManager;
     private final String resourceGroup;
@@ -119,10 +122,42 @@ public class FileProcessingPipelineServiceImpl implements FileProcessingPipeline
                         .onRetryExhaustedThrow((spec, signal) ->
                                 new AzureConnectingErrorException(
                                         "Failed to trigger file-processing ADF pipeline after " + (maxRetries + 1) + " attempts",
-                                        signal.failure()
+                                        signal.failure(),
+                                        isDefinitiveAdfRejection(signal.failure())
                                 )
                         )
                 );
+    }
+
+    private boolean isDefinitiveAdfRejection(Throwable error) {
+        Integer status = extractHttpStatus(error);
+        if (status == null) {
+            return false;
+        }
+        return status >= 400 && status < 500 && status != 408 && status != 429;
+    }
+
+    private Integer extractHttpStatus(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            Integer status = parseStatusFromMessage(current.getMessage());
+            if (status != null) {
+                return status;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    private Integer parseStatusFromMessage(String message) {
+        if (message == null || message.isBlank()) {
+            return null;
+        }
+        Matcher matcher = HTTP_STATUS_PATTERN.matcher(message);
+        if (!matcher.find()) {
+            return null;
+        }
+        return Integer.parseInt(matcher.group(1));
     }
 
     private String sanitizeForLog(String value) {
