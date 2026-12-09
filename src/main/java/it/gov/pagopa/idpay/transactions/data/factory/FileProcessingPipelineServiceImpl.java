@@ -117,16 +117,24 @@ public class FileProcessingPipelineServiceImpl implements FileProcessingPipeline
                 })
                 .subscribeOn(Schedulers.boundedElastic());
 
-        return callMono
-                .retryWhen(Retry.fixedDelay(maxRetries, Duration.ofSeconds(1))
-                        .onRetryExhaustedThrow((spec, signal) ->
-                                new AzureConnectingErrorException(
-                                        "Failed to trigger file-processing ADF pipeline after " + (maxRetries + 1) + " attempts",
-                                        signal.failure(),
-                                        isDefinitiveAdfRejection(signal.failure())
-                                )
-                        )
-                );
+        return Mono.defer(() -> {
+            java.util.concurrent.atomic.AtomicBoolean uncertainOutcome = new java.util.concurrent.atomic.AtomicBoolean();
+            return callMono
+                    .doOnError(error -> {
+                        if (!isDefinitiveAdfRejection(error)) {
+                            uncertainOutcome.set(true);
+                        }
+                    })
+                    .retryWhen(Retry.fixedDelay(maxRetries, Duration.ofSeconds(1))
+                            .onRetryExhaustedThrow((spec, signal) ->
+                                    new AzureConnectingErrorException(
+                                            "Failed to trigger file-processing ADF pipeline after " + (maxRetries + 1) + " attempts",
+                                            signal.failure(),
+                                            !uncertainOutcome.get() && isDefinitiveAdfRejection(signal.failure())
+                                    )
+                            )
+                    );
+        });
     }
 
     private boolean isDefinitiveAdfRejection(Throwable error) {
