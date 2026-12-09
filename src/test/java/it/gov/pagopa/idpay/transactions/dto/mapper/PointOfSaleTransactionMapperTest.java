@@ -2,6 +2,7 @@ package it.gov.pagopa.idpay.transactions.dto.mapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,7 @@ import it.gov.pagopa.idpay.transactions.connector.rest.dto.UserInfoPDV;
 import it.gov.pagopa.idpay.transactions.dto.InvoiceData;
 import it.gov.pagopa.idpay.transactions.dto.PointOfSaleTransactionDTO;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
+import it.gov.pagopa.idpay.transactions.enums.SyncTrxStatus;
 import it.gov.pagopa.idpay.transactions.model.Reward;
 import it.gov.pagopa.idpay.transactions.model.RewardTransaction;
 import it.gov.pagopa.idpay.transactions.model.counters.RewardCounters;
@@ -25,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 @ExtendWith(MockitoExtension.class)
 class PointOfSaleTransactionMapperTest {
@@ -197,6 +200,63 @@ class PointOfSaleTransactionMapperTest {
         assertEquals("invoice.pdf", result.getInvoiceFile().getFilename());
         assertEquals("DOC123", result.getInvoiceFile().getDocNumber());
         assertEquals(trx.getRewardBatchTrxStatus().toString(), result.getRewardBatchTrxStatus());
+    }
+
+    @Test
+    void toDTO_shouldPreserveRevokedStatusesAndInvoiceFile() {
+        RewardTransaction trx = RewardTransaction.builder()
+                .id("revoked-trx")
+                .userId(USER_ID)
+                .amountCents(7000L)
+                .status(SyncTrxStatus.REVOKED.name())
+                .rewardBatchTrxStatus(RewardBatchTrxStatus.REVOKED)
+                .invoiceData(InvoiceData.builder()
+                        .filename("invoice.pdf")
+                        .docNumber("DOC123")
+                        .build())
+                .creditNoteData(InvoiceData.builder()
+                        .filename("credit-note.pdf")
+                        .docNumber("CN456")
+                        .build())
+                .rewards(getReward())
+                .build();
+
+        StepVerifier.create(mapper.toDTO(trx, INITIATIVE_ID, FISCAL_CODE))
+                .assertNext(result -> {
+                    assertEquals("revoked-trx", result.getTrxId());
+                    assertEquals("REVOKED", result.getStatus());
+                    assertEquals("REVOKED", result.getRewardBatchTrxStatus());
+                    assertNotNull(result.getInvoiceFile());
+                    assertEquals("invoice.pdf", result.getInvoiceFile().getFilename());
+                    assertEquals("DOC123", result.getInvoiceFile().getDocNumber());
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(userRestClient);
+    }
+
+    @Test
+    void toDTO_shouldKeepRevokedTransactionVisibleWithoutInvoiceData() {
+        RewardTransaction trx = RewardTransaction.builder()
+                .id("revoked-trx")
+                .userId(USER_ID)
+                .amountCents(7000L)
+                .status(SyncTrxStatus.REVOKED.name())
+                .rewardBatchTrxStatus(RewardBatchTrxStatus.REVOKED)
+                .creditNoteData(InvoiceData.builder().filename("credit-note.pdf").build())
+                .rewards(getReward())
+                .build();
+
+        StepVerifier.create(mapper.toDTO(trx, INITIATIVE_ID, FISCAL_CODE))
+                .assertNext(result -> {
+                    assertEquals("revoked-trx", result.getTrxId());
+                    assertEquals("REVOKED", result.getStatus());
+                    assertEquals("REVOKED", result.getRewardBatchTrxStatus());
+                    assertNull(result.getInvoiceFile());
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(userRestClient);
     }
 
     @Test
