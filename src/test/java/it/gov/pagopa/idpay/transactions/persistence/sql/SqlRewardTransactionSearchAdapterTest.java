@@ -1,5 +1,6 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql;
 
+import it.gov.pagopa.idpay.transactions.dto.InvoiceData;
 import it.gov.pagopa.idpay.transactions.dto.TrxFiltersDTO;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
 import it.gov.pagopa.idpay.transactions.enums.SyncTrxStatus;
@@ -460,26 +461,72 @@ class SqlRewardTransactionSearchAdapterTest extends PostgresqlMigrationTestSuppo
     }
 
     @Test
-    void shouldOnlyFindInvoiceEligibleTransactionsForTheMerchant() {
-        RewardTransaction eligible = transaction(
-                "invoice-eligible",
+    void shouldFindRevokedAndPreviouslyEligibleInvoiceTransactionsOnlyForMatchingMerchantAndId() {
+        RewardTransaction rewarded = transaction(
+                "invoice-rewarded",
                 SyncTrxStatus.REWARDED,
                 RewardBatchTrxStatus.CONSULTABLE,
                 1
         );
-        RewardTransaction ineligible = transaction(
-                "invoice-ineligible",
-                SyncTrxStatus.CANCELLED,
+        RewardTransaction refunded = transaction(
+                "invoice-refunded",
+                SyncTrxStatus.REFUNDED,
                 RewardBatchTrxStatus.CONSULTABLE,
                 2
         );
+        RewardTransaction invoiced = transaction(
+                "invoice-invoiced",
+                SyncTrxStatus.INVOICED,
+                RewardBatchTrxStatus.CONSULTABLE,
+                3
+        );
+        RewardTransaction revoked = transaction(
+                "invoice-revoked",
+                SyncTrxStatus.REVOKED,
+                RewardBatchTrxStatus.REVOKED,
+                4
+        );
+        InvoiceData invoiceData = InvoiceData.builder()
+                .filename("revoked-invoice.pdf")
+                .docNumber("REVOKED-DOC-123")
+                .build();
+        revoked.setInvoiceData(invoiceData);
+        RewardTransaction unsupported = transaction(
+                "invoice-unsupported",
+                SyncTrxStatus.CANCELLED,
+                RewardBatchTrxStatus.REVOKED,
+                5
+        );
 
-        StepVerifier.create(seed(eligible, ineligible)
-                        .then(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-eligible")))
-                .assertNext(transaction -> assertEquals("invoice-eligible", transaction.getId()))
+        StepVerifier.create(seed(rewarded, refunded, invoiced, revoked, unsupported)
+                        .then(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-revoked")))
+                .assertNext(transaction -> {
+                    assertEquals("invoice-revoked", transaction.getId());
+                    assertEquals(SyncTrxStatus.REVOKED.name(), transaction.getStatus());
+                    assertEquals(RewardBatchTrxStatus.REVOKED, transaction.getRewardBatchTrxStatus());
+                    assertEquals(invoiceData, transaction.getInvoiceData());
+                })
                 .verifyComplete();
 
-        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-ineligible"))
+        StepVerifier.create(adapter.findInvoiceTransaction("other-merchant", "invoice-revoked"))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "different-transaction-id"))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-rewarded"))
+                .assertNext(transaction -> assertEquals(SyncTrxStatus.REWARDED.name(), transaction.getStatus()))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-refunded"))
+                .assertNext(transaction -> assertEquals(SyncTrxStatus.REFUNDED.name(), transaction.getStatus()))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-invoiced"))
+                .assertNext(transaction -> assertEquals(SyncTrxStatus.INVOICED.name(), transaction.getStatus()))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-unsupported"))
                 .verifyComplete();
     }
 
