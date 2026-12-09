@@ -70,7 +70,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             FileProcessingPipelineService fileProcessingPipelineService,
             @Value("${app.file-processing.max-rows:10000}") int fileMaxRows,
             @Value("${app.file-processing.max-bytes:5242880}") int fileMaxBytes,
-            @Value("${app.data-factory.file-processing-trigger-enabled:false}") boolean fileProcessingPipelineTriggerEnabled
+            @Value("${app.data-factory.file-processing-trigger-enabled}") boolean fileProcessingPipelineTriggerEnabled
     ) {
         this.fileProcessingRequestPort = fileProcessingRequestPort;
         this.fileProcessingStorageClient = fileProcessingStorageClient;
