@@ -29,6 +29,11 @@ public class BlobStorageClientConfig {
     return blobServiceClient.getBlobContainerAsyncClient(properties.getContainerReference());
   }
 
+  @Bean("fileProcessingContainerClient")
+  public BlobContainerAsyncClient fileProcessingContainerClient(BlobServiceAsyncClient blobServiceClient) {
+    return blobServiceClient.getBlobContainerAsyncClient(properties.getFileProcessingContainerReference());
+  }
+
   @Bean("rewardBatchesContainerClient")
   public BlobContainerAsyncClient rewardBatchesContainerClient(BlobServiceAsyncClient blobServiceClient){
     return blobServiceClient.getBlobContainerAsyncClient(properties.getCsvContainerReference());
