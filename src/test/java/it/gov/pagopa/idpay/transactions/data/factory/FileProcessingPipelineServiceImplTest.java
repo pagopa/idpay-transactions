@@ -176,7 +176,7 @@ class FileProcessingPipelineServiceImplTest {
         StepVerifier.create(service.triggerFileProcessingPipeline(FileProcessingRequest.builder().id("request-id\n").build()))
                 .expectErrorSatisfies(error -> {
                     AzureConnectingErrorException exception = (AzureConnectingErrorException) error;
-                    assertEquals("Failed to trigger file-processing ADF pipeline after 1 attempts", exception.getMessage());
+                    assertEquals("File-processing ADF pipeline trigger outcome is uncertain", exception.getMessage());
                     assertEquals("ADF createRun returned empty body", exception.getCause().getMessage());
                 })
                 .verify();
