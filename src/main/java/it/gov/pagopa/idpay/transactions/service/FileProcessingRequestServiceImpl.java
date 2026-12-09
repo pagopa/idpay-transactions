@@ -9,12 +9,14 @@ import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingRequestListDTO;
 import it.gov.pagopa.idpay.transactions.dto.FileProcessingUploadResponseDTO;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
+import it.gov.pagopa.idpay.transactions.exception.AzureConnectingErrorException;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
 import it.gov.pagopa.idpay.transactions.storage.FileProcessingStorageClient;
 import it.gov.pagopa.idpay.transactions.utils.Utilities;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -58,6 +60,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     private final MerchantRestClient merchantRestClient;
     private final FileProcessingPipelineService fileProcessingPipelineService;
     private final int fileMaxRows;
+    private final int fileMaxBytes;
     private final boolean fileProcessingPipelineTriggerEnabled;
 
     public FileProcessingRequestServiceImpl(
@@ -66,6 +69,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             MerchantRestClient merchantRestClient,
             FileProcessingPipelineService fileProcessingPipelineService,
             @Value("${app.file-processing.max-rows:10000}") int fileMaxRows,
+            @Value("${app.file-processing.max-bytes:5242880}") int fileMaxBytes,
             @Value("${app.data-factory.file-processing-trigger-enabled:false}") boolean fileProcessingPipelineTriggerEnabled
     ) {
         this.fileProcessingRequestPort = fileProcessingRequestPort;
@@ -73,6 +77,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         this.merchantRestClient = merchantRestClient;
         this.fileProcessingPipelineService = fileProcessingPipelineService;
         this.fileMaxRows = fileMaxRows;
+        this.fileMaxBytes = fileMaxBytes;
         this.fileProcessingPipelineTriggerEnabled = fileProcessingPipelineTriggerEnabled;
     }
 
@@ -268,7 +273,19 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
 
         return fileProcessingPipelineService.triggerFileProcessingPipeline(saved)
                 .thenReturn(saved)
-                .onErrorResume(error -> rollbackAfterPipelineFailure(saved.getId(), blobPath, error));
+                .onErrorResume(error -> shouldRollbackAfterPipelineFailure(error)
+                        ? rollbackAfterPipelineFailure(saved.getId(), blobPath, error)
+                        : keepDataAfterUncertainPipelineFailure(saved.getId(), error));
+    }
+
+    private boolean shouldRollbackAfterPipelineFailure(Throwable cause) {
+        return !(cause instanceof AzureConnectingErrorException);
+    }
+
+    private Mono<FileProcessingRequest> keepDataAfterUncertainPipelineFailure(String requestId, Throwable cause) {
+        log.warn("[UPLOAD_FILE_PROCESSING_REQUEST] Pipeline trigger outcome uncertain for request {}. Keeping DB row and blob for reconciliation",
+                Utilities.sanitizeString(requestId), cause);
+        return Mono.error(cause);
     }
 
     private Mono<FileProcessingRequest> rollbackAfterPipelineFailure(String requestId, String blobPath, Throwable cause) {
@@ -290,8 +307,10 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     }
 
     private Mono<byte[]> readFileBytes(FilePart file) {
-        return DataBufferUtils.join(file.content())
+        return DataBufferUtils.join(file.content(), fileMaxBytes)
                 .switchIfEmpty(Mono.error(new FileProcessingEmptyFileException(ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE)))
+                .onErrorMap(DataBufferLimitException.class,
+                        error -> new FileProcessingFileLimitExceededException(ERROR_MESSAGE_FILE_PROCESSING_FILE_LIMIT_EXCEEDED))
                 .map(buffer -> {
                     try {
                         byte[] bytes = new byte[buffer.readableByteCount()];
@@ -527,7 +546,9 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         if ("operator3".equalsIgnoreCase(organizationRole) || RewardBatchAssignee.L3.name().equalsIgnoreCase(organizationRole)) {
             return RewardBatchAssignee.L3.name();
         }
-
+        if ("ope_base".equalsIgnoreCase(organizationRole)) {
+            return "ope_base";
+        }
         throw new FileProcessingInvalidOrganizationRoleException(ERROR_MESSAGE_INVALID_ORGANIZATION_ROLE);
     }
 }

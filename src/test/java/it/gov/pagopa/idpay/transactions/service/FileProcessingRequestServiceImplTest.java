@@ -5,6 +5,7 @@ import it.gov.pagopa.common.web.exception.ServiceException;
 import it.gov.pagopa.idpay.transactions.connector.rest.MerchantRestClient;
 import it.gov.pagopa.idpay.transactions.connector.rest.dto.MerchantDetailDTO;
 import it.gov.pagopa.idpay.transactions.data.factory.FileProcessingPipelineService;
+import it.gov.pagopa.idpay.transactions.exception.AzureConnectingErrorException;
 import it.gov.pagopa.idpay.transactions.model.FileProcessingRequest;
 import it.gov.pagopa.idpay.transactions.persistence.port.FileProcessingRequestPort;
 import it.gov.pagopa.idpay.transactions.storage.FileProcessingStorageClient;
@@ -59,6 +60,7 @@ class FileProcessingRequestServiceImplTest {
                 merchantRestClient,
                 fileProcessingPipelineService,
                 10_000,
+                1_048_576,
                 true
         );
     }
@@ -424,11 +426,34 @@ class FileProcessingRequestServiceImplTest {
                 merchantRestClient,
                 fileProcessingPipelineService,
                 1,
+                1_048_576,
                 true
         );
         FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\nVC2,TRX2,merchant-1\n");
 
         StepVerifier.create(limitedService.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
+                .expectErrorSatisfies(error -> {
+                    ServiceException ex = (ServiceException) error;
+                    assertEquals(FILE_PROCESSING_FILE_LIMIT_EXCEEDED, ex.getCode());
+                })
+                .verify();
+    }
+
+    @Test
+    void shouldFailWhenFileExceedsMaxBytes() {
+        FileProcessingRequestServiceImpl byteLimitedService = new FileProcessingRequestServiceImpl(
+                fileProcessingRequestPort,
+                fileProcessingStorageClient,
+                merchantRestClient,
+                fileProcessingPipelineService,
+                10_000,
+                20,
+                true
+        );
+
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\n");
+
+        StepVerifier.create(byteLimitedService.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
                     ServiceException ex = (ServiceException) error;
                     assertEquals(FILE_PROCESSING_FILE_LIMIT_EXCEEDED, ex.getCode());
@@ -505,6 +530,28 @@ class FileProcessingRequestServiceImplTest {
     }
 
     @Test
+    void shouldKeepDbAndBlobWhenPipelineTriggerOutcomeIsUncertain() {
+        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenReturn(Mono.just(mock(Response.class)));
+
+        FileProcessingRequest savedRequest = FileProcessingRequest.builder().id("request-id").build();
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.just(savedRequest));
+        when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.error(new AzureConnectingErrorException("uncertain", new RuntimeException("timeout"))));
+
+        StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
+                .expectError(ServiceException.class)
+                .verify();
+
+        verify(fileProcessingRequestPort, never()).deleteFileProcessingRequestById(anyString());
+        verify(fileProcessingStorageClient, never()).deleteIfExists(anyString());
+    }
+
+    @Test
     void shouldSkipPipelineTriggerWhenFeatureFlagIsDisabled() {
         FileProcessingRequestServiceImpl disabledTriggerService = new FileProcessingRequestServiceImpl(
                 fileProcessingRequestPort,
@@ -512,6 +559,7 @@ class FileProcessingRequestServiceImplTest {
                 merchantRestClient,
                 fileProcessingPipelineService,
                 10_000,
+                1_048_576,
                 false
         );
 
