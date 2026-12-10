@@ -310,6 +310,32 @@ class SqlMerchantTransactionPostponementAdapterTest extends PostgresqlMigrationT
     }
 
     @Test
+    void shouldRejectTransactionWithRevokedBatchStatusWithoutMovingIt() {
+        StepVerifier.create(Flux.concat(
+                        insertBatch(SOURCE_BATCH_ID, INITIATIVE_ID, MERCHANT_ID, SOURCE_MONTH,
+                                RewardBatchStatus.CREATED),
+                        insertTransaction("revoked", INITIATIVE_ID, MERCHANT_ID, SOURCE_BATCH_ID,
+                                SyncTrxStatus.INVOICED, RewardBatchTrxStatus.REVOKED, 100L)
+                ).then())
+                .verifyComplete();
+
+        assertStatusMismatch(adapter.postponeTransaction(
+                MERCHANT_ID,
+                INITIATIVE_ID,
+                SOURCE_BATCH_ID,
+                "revoked",
+                LocalDate.of(2026, Month.DECEMBER, 31)
+        ));
+
+        StepVerifier.create(Mono.zip(transactionSnapshot("revoked"), groupingCount(TARGET_MONTH)))
+                .assertNext(result -> {
+                    assertEquals(SOURCE_BATCH_ID, result.getT1().batchId());
+                    assertEquals(0L, result.getT2());
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void shouldRejectNextMonthAfterInitiativeFruitionLimitWithoutCreatingTarget() {
         StepVerifier.create(Flux.concat(
                         insertBatch(SOURCE_BATCH_ID, INITIATIVE_ID, MERCHANT_ID, "2026-06",
