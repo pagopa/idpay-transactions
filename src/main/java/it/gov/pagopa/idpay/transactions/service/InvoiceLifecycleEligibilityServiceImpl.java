@@ -4,6 +4,7 @@ import it.gov.pagopa.idpay.transactions.enums.InvoiceLifecycleEligibilityDecisio
 import it.gov.pagopa.idpay.transactions.enums.InvoiceLifecycleOperation;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
+import it.gov.pagopa.idpay.transactions.enums.SyncTrxStatus;
 import it.gov.pagopa.idpay.transactions.model.PaymentBatchEligibility;
 import it.gov.pagopa.idpay.transactions.persistence.port.PaymentRewardBatchImpactPort;
 import it.gov.pagopa.idpay.transactions.utils.JwtUtils;
@@ -88,6 +89,10 @@ public class InvoiceLifecycleEligibilityServiceImpl implements InvoiceLifecycleE
             Actor actor,
             PaymentBatchEligibility eligibility
     ) {
+        if (SyncTrxStatus.REVOKED.name().equals(eligibility.transactionStatus())
+                || eligibility.batchTransactionStatus() == RewardBatchTrxStatus.REVOKED) {
+            return InvoiceLifecycleEligibilityDecision.DENIED;
+        }
         MatrixCell cell = new MatrixCell(
                 eligibility.batchStatus(),
                 eligibility.batchTransactionStatus()
