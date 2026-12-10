@@ -173,7 +173,7 @@ class SqlRewardBatchEffectiveAggregateReadModelTest extends PostgresqlMigrationT
     void shouldCountRevokedTransactionsAsElaboratedInDetailAndList() {
         String batchId = "batch-revoked-elaborated";
 
-        StepVerifier.create(insertBatch(batchId, RewardBatchStatus.EVALUATING, "2027-02", null, null)
+        StepVerifier.create(insertBatch(batchId, RewardBatchStatus.EVALUATING, "2027-02", 50L, null)
                         .thenMany(Flux.concat(
                                 insertTransaction(batchId, "to-check", RewardBatchTrxStatus.TO_CHECK, 10L),
                                 insertTransaction(batchId, "approved", RewardBatchTrxStatus.APPROVED, 10L),
