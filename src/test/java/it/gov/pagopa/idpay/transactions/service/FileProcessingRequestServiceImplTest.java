@@ -292,7 +292,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldUploadCsvAndCreateRequest() {
-        String csv = "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n";
+        String csv = "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-123,VC1\n";
         FilePart filePart = csvFilePart("my-input.csv", csv);
 
         when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
@@ -328,9 +328,9 @@ class FileProcessingRequestServiceImplTest {
     @Test
     void shouldUploadSemicolonSeparatedCsvAndIgnoreTrailingSeparatorRows() {
         String csv = """
-                CodiceVoucher;IdTransazione;IdEsercente
-                VC1;TRX1;merchant-123
-                VC2;TRX2;merchant-123
+                IdTransazione;IdEsercente;CodiceVoucher
+                TRX1;merchant-123;VC1
+                TRX2;merchant-123;VC2
                 ;;
                 ;;
                 """;
@@ -381,7 +381,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldFailWhenFileHasNoOperationalRows() {
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\n\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\n\n");
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
@@ -393,7 +393,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldFailWhenMerchantIdIsInconsistent() {
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\nVC2,TRX2,merchant-2\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-1,VC1\nTRX2,merchant-2,VC2\n");
 
         StepVerifier.create(service.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
@@ -405,7 +405,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldFailWhenMerchantIsNotFound() {
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-1,VC1\n");
 
         when(merchantRestClient.getMerchantDetail("merchant-1", "initiative"))
                 .thenReturn(Mono.empty());
@@ -429,7 +429,7 @@ class FileProcessingRequestServiceImplTest {
                 1_048_576,
                 true
         );
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\nVC2,TRX2,merchant-1\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-1,VC1\nTRX2,merchant-1,VC2\n");
 
         StepVerifier.create(limitedService.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
@@ -451,7 +451,7 @@ class FileProcessingRequestServiceImplTest {
                 true
         );
 
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-1\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-1,VC1\n");
 
         StepVerifier.create(byteLimitedService.uploadFileProcessingRequest("L2", "initiative", REQUEST_TYPE, filePart))
                 .expectErrorSatisfies(error -> {
@@ -473,7 +473,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldMapUnexpectedUploadErrorsToTechnicalError() {
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-123,VC1\n");
         when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
                 .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
         when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
@@ -489,7 +489,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldRollbackBlobWhenInsertFailsAfterUpload() {
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-123,VC1\n");
         when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
                 .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
         when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
@@ -507,7 +507,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldRollbackDbAndBlobWhenPipelineTriggerFails() {
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-123,VC1\n");
         when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
                 .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
         when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
@@ -531,7 +531,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldKeepDbAndBlobWhenPipelineTriggerOutcomeIsUncertain() {
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-123,VC1\n");
         when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
                 .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
         when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
@@ -553,7 +553,7 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldRollbackDbAndBlobWhenPipelineTriggerFailsWithDefinitiveAdfRejection() {
-        FilePart filePart = csvFilePart("input.csv", "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n");
+        FilePart filePart = csvFilePart("input.csv", "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-123,VC1\n");
         when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
                 .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
         when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
@@ -591,7 +591,7 @@ class FileProcessingRequestServiceImplTest {
                 false
         );
 
-        String csv = "CodiceVoucher,IdTransazione,IdEsercente\nVC1,TRX1,merchant-123\n";
+        String csv = "IdTransazione,IdEsercente,CodiceVoucher\nTRX1,merchant-123,VC1\n";
         FilePart filePart = csvFilePart("my-input.csv", csv);
 
         when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))

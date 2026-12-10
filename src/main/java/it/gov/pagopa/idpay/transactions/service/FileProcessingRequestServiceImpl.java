@@ -48,11 +48,11 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     private static final String PARTIAL_STATUS = "PARTIAL";
     private static final String IN_PROCESS_STATUS = "IN_PROCESS";
     private static final String SUPPORTED_REQUEST_TYPE = "TRANSACTIONS_REVOKE";
-    private static final String EXPECTED_HEADER = "CodiceVoucher,IdTransazione,IdEsercente";
+    private static final String EXPECTED_HEADER = "IdTransazione,IdEsercente,CodiceVoucher";
     private static final String CSV_DELIMITER_COMMA = ",";
     private static final String CSV_DELIMITER_SEMICOLON = ";";
     private static final int EXPECTED_COLUMNS = 3;
-    private static final DateTimeFormatter FILE_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("ddMMyy_hhmm");
+    private static final DateTimeFormatter FILE_NAME_DATE_FORMAT = DateTimeFormatter.ofPattern("ddMMyy_HHmm");
     private static final String FILE_BLOB_PATH_FORMAT = "initiative/%s/merchant/%s/revoked/%s/%s";
 
     private final FileProcessingRequestPort fileProcessingRequestPort;
@@ -363,7 +363,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             throw new FileProcessingInvalidHeaderException(ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
         }
 
-        String lineMerchantId = columns[2].trim();
+        String lineMerchantId = columns[1].trim();
         if (lineMerchantId.isBlank()) {
             throw new FileProcessingInconsistentMerchantIdException(ERROR_MESSAGE_FILE_PROCESSING_INCONSISTENT_MERCHANT_ID);
         }
