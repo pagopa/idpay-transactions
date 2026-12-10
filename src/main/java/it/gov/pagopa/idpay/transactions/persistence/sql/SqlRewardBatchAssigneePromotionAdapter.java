@@ -103,7 +103,8 @@ public class SqlRewardBatchAssigneePromotionAdapter implements RewardBatchAssign
                                 count().filterWhere(REWARD_TRANSACTIONS.REWARD_BATCH_TRX_STATUS.in(
                                         RewardBatchTrxStatus.SUSPENDED.name(),
                                         RewardBatchTrxStatus.APPROVED.name(),
-                                        RewardBatchTrxStatus.REJECTED.name()
+                                        RewardBatchTrxStatus.REJECTED.name(),
+                                        RewardBatchTrxStatus.REVOKED.name()
                                 ))
                         )
                         .from(REWARD_TRANSACTIONS)

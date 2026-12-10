@@ -67,6 +67,23 @@ class SqlRewardBatchAssigneePromotionAdapterTest extends PostgresqlMigrationTest
     }
 
     @Test
+    void shouldCountRevokedTransactionTowardPromotionThreshold() {
+        StepVerifier.create(insertBatch(BATCH, INITIATIVE, RewardBatchAssignee.L1)
+                        .thenMany(Flux.concat(
+                                Flux.range(1, 2).concatMap(index -> insertTransaction(
+                                        "approved-" + index, BATCH, RewardBatchTrxStatus.APPROVED)),
+                                insertTransaction("revoked", BATCH, RewardBatchTrxStatus.REVOKED),
+                                Flux.range(1, 17).concatMap(index -> insertTransaction(
+                                        "pending-" + index, BATCH, RewardBatchTrxStatus.CONSULTABLE))
+                        ))
+                        .then(adapter.promote(
+                                BATCH, INITIATIVE, RewardBatchAssignee.L1, RewardBatchAssignee.L2, 15
+                        )))
+                .assertNext(batch -> assertEquals(RewardBatchAssignee.L2, batch.getAssigneeLevel()))
+                .verifyComplete();
+    }
+
+    @Test
     void shouldRejectBelowThresholdButPromoteAnEmptyBatchThroughL1ToL3() {
         StepVerifier.create(insertBatch(BATCH, INITIATIVE, RewardBatchAssignee.L1)
                         .thenMany(Flux.concat(
