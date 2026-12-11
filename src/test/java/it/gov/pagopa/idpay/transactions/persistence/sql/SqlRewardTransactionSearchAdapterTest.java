@@ -13,6 +13,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -175,6 +177,72 @@ class SqlRewardTransactionSearchAdapterTest extends PostgresqlMigrationTestSuppo
                         PageRequest.of(0, 10)
                 ))
                 .assertNext(transaction -> assertEquals("merchant-approved", transaction.getId()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldIncludeRevokedMerchantTransactionsInDefaultSearchAndCount() {
+        RewardTransaction revoked = transaction(
+                "merchant-revoked", SyncTrxStatus.REVOKED, RewardBatchTrxStatus.REVOKED, 1);
+        RewardTransaction invoiced = transaction(
+                "merchant-invoiced", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE, 2);
+        RewardTransaction authorized = transaction(
+                "merchant-authorized", SyncTrxStatus.AUTHORIZED, RewardBatchTrxStatus.CONSULTABLE, 3);
+        TrxFiltersDTO filters = TrxFiltersDTO.builder()
+                .merchantId(MERCHANT_ID)
+                .initiativeId(INITIATIVE_ID)
+                .build();
+
+        StepVerifier.create(seed(revoked, invoiced, authorized)
+                        .thenMany(adapter.findMerchantTransactions(
+                                filters, null, false, PageRequest.of(0, 1)
+                        )))
+                .assertNext(transaction -> assertEquals("merchant-invoiced", transaction.getId()))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findMerchantTransactions(
+                        filters, null, false, PageRequest.of(1, 1)
+                ))
+                .assertNext(transaction -> {
+                    assertEquals("merchant-revoked", transaction.getId());
+                    assertEquals(SyncTrxStatus.REVOKED.name(), transaction.getStatus());
+                    assertEquals(RewardBatchTrxStatus.REVOKED, transaction.getRewardBatchTrxStatus());
+                })
+                .verifyComplete();
+
+        StepVerifier.create(adapter.countMerchantTransactions(filters, null, false))
+                .expectNext(2L)
+                .verifyComplete();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "REVOKED, merchant-revoked",
+            "INVOICED, merchant-invoiced"
+    })
+    void shouldSearchAndCountMerchantTransactionsWithExplicitStatus(String status, String expectedId) {
+        RewardTransaction revoked = transaction(
+                "merchant-revoked", SyncTrxStatus.REVOKED, RewardBatchTrxStatus.REVOKED, 1);
+        RewardTransaction invoiced = transaction(
+                "merchant-invoiced", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE, 2);
+        TrxFiltersDTO filters = TrxFiltersDTO.builder()
+                .merchantId(MERCHANT_ID)
+                .initiativeId(INITIATIVE_ID)
+                .status(status)
+                .build();
+
+        StepVerifier.create(seed(revoked, invoiced)
+                        .thenMany(adapter.findMerchantTransactions(
+                                filters, null, false, PageRequest.of(0, 10)
+                        )))
+                .assertNext(transaction -> {
+                    assertEquals(expectedId, transaction.getId());
+                    assertEquals(status, transaction.getStatus());
+                })
+                .verifyComplete();
+
+        StepVerifier.create(adapter.countMerchantTransactions(filters, null, false))
+                .expectNext(1L)
                 .verifyComplete();
     }
 

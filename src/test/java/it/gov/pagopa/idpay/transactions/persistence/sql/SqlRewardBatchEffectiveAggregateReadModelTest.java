@@ -169,6 +169,42 @@ class SqlRewardBatchEffectiveAggregateReadModelTest extends PostgresqlMigrationT
                 .verifyComplete();
     }
 
+    @Test
+    void shouldCountRevokedTransactionsAsElaboratedInDetailAndList() {
+        String batchId = "batch-revoked-elaborated";
+
+        StepVerifier.create(insertBatch(batchId, RewardBatchStatus.EVALUATING, "2027-02", 50L, null)
+                        .thenMany(Flux.concat(
+                                insertTransaction(batchId, "to-check", RewardBatchTrxStatus.TO_CHECK, 10L),
+                                insertTransaction(batchId, "approved", RewardBatchTrxStatus.APPROVED, 10L),
+                                insertTransaction(batchId, "rejected", RewardBatchTrxStatus.REJECTED, 10L),
+                                insertTransaction(batchId, "suspended", RewardBatchTrxStatus.SUSPENDED, 10L),
+                                insertTransaction(batchId, "revoked", RewardBatchTrxStatus.REVOKED, 10L)
+                        ))
+                        .then(Mono.zip(
+                                listAdapter.findBatch(batchId),
+                                listAdapter.findRewardBatches(
+                                                MERCHANT_ID,
+                                                INITIATIVE_ID,
+                                                null,
+                                                null,
+                                                "2027-02",
+                                                false,
+                                                PageRequest.of(0, 10)
+                                        )
+                                        .single()
+                        )))
+                .assertNext(result -> {
+                    for (RewardBatch batch : List.of(result.getT1(), result.getT2())) {
+                        assertEquals(5L, batch.getNumberOfTransactions());
+                        assertEquals(4L, batch.getNumberOfTransactionsElaborated());
+                        assertEquals(1L, batch.getNumberOfTransactionsSuspended());
+                        assertEquals(1L, batch.getNumberOfTransactionsRejected());
+                    }
+                })
+                .verifyComplete();
+    }
+
     @ParameterizedTest(name = "{0} should fail closed when {3} is missing")
     @MethodSource("missingFrozenSnapshotStates")
     void shouldFailClosedWhenAFrozenSnapshotIsMissing(
