@@ -82,6 +82,7 @@ public final class ExceptionConstants {
         public static final String TRANSACTION_MISSING_INVOICE = "Invoice missing from transaction for which download was required";
         public static final String TRANSACTION_NOT_FOUND = "Transaction not found for ID: %s";
         public static final String TRANSACTION_NOT_STATUS_INVOICED_OR_REWARDED = "Transaction is not in invoiced or rewarded status";
+        public static final String TRANSACTION_STATUS_REVOKED_NOT_ALLOWED = "Operation not allowed: transaction is in REVOKED status";
         public static final String TRANSACTION_NOT_STATUS_APPROVED = "Transaction is not in approved status";
         public static final String INVALID_INVOICE_LIFECYCLE_OPERATION = "Unsupported or missing invoice lifecycle operation";
         public static final String REWARD_BATCH_TRANSACTION_POSTPONE_LIMIT_EXCEEDED = "Transaction can be postponed only until the end of the month following the initiative end date";
