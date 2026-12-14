@@ -40,7 +40,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                                      WHERE table_schema = 'idpay-rimborsi'
                                        AND table_name = 'reward_transaction_history'
                                        AND column_name IN (
-                                           'transaction_id', 'initiative_id', 'event_type', 'actor', 'operation_id'
+                                           'transaction_id', 'initiative_id', 'event_type', 'actor'
                                        )
                                        AND is_nullable = 'NO') AS required_audit_column_count,
                                     (SELECT COUNT(*)
@@ -80,10 +80,6 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                                                    '%(target_reward_batch_id, event_timestamp DESC)%'
                                                AND indexdef LIKE '%target_reward_batch_id IS NOT NULL%'
                                            )
-                                           OR (
-                                               indexname = 'idx_reward_transaction_history_operation'
-                                               AND indexdef LIKE '%(operation_id)%'
-                                           )
                                        )) AS index_count
                                 """)
                         .map((row, metadata) -> new HistoryTableShape(
@@ -95,7 +91,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                                 row.get("index_count", Long.class)
                         ))
                         .one())
-                .expectNext(new HistoryTableShape(11L, 0L, 5L, 0L, 1L, 3L))
+                .expectNext(new HistoryTableShape(10L, 0L, 4L, 0L, 1L, 3L))
                 .verifyComplete();
     }
 
@@ -104,12 +100,14 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
         StepVerifier.create(databaseClient()
                         .sql("""
                                 INSERT INTO reward_transaction_history (
-                                    transaction_id, initiative_id, source_reward_batch_id, target_reward_batch_id,
-                                    event_type, previous_values, new_values, actor, operation_id
+                                    transaction_id, initiative_id, source_reward_batch_id,
+                                    target_reward_batch_id, event_type, previous_values,
+                                    new_values, actor
                                 )
                                 VALUES (
-                                    'history-transaction-1', 'initiative-1', 'batch-previous', 'batch-current',
-                                    'BATCH_MOVED', :previousValues, :newValues, 'operator-1', 'operation-1'
+                                    'history-transaction-1', 'initiative-1',
+                                    'batch-previous', 'batch-current', 'BATCH_MOVED',
+                                    :previousValues, :newValues, 'operator-1'
                                 )
                                 """)
                         .bind("previousValues", Json.of("""
@@ -134,8 +132,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                                                 AND event_timestamp <= CURRENT_TIMESTAMP
                                                 AND event_timestamp >= CURRENT_TIMESTAMP - INTERVAL '1 minute'
                                                 AS timestamp_is_recent,
-                                            actor,
-                                            operation_id
+                                            actor
                                         FROM reward_transaction_history
                                         WHERE transaction_id = 'history-transaction-1'
                                         """)
@@ -148,8 +145,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                                         row.get("previous_status", String.class),
                                         row.get("new_status", String.class),
                                         row.get("timestamp_is_recent", Boolean.class),
-                                        row.get("actor", String.class),
-                                        row.get("operation_id", String.class)
+                                        row.get("actor", String.class)
                                 ))
                                 .one()))
                 .expectNext(new HistoryRecord(
@@ -161,8 +157,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                         "SUSPENDED",
                         "CONSULTABLE",
                         true,
-                        "operator-1",
-                        "operation-1"
+                        "operator-1"
                 ))
                 .verifyComplete();
     }
@@ -172,13 +167,15 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
         StepVerifier.create(databaseClient()
                         .sql("""
                                 INSERT INTO reward_transaction_history (
-                                    transaction_id, initiative_id, source_reward_batch_id, event_type,
-                                    previous_values, new_values, actor, operation_id
+                                    transaction_id, initiative_id, source_reward_batch_id,
+                                    event_type, previous_values, new_values, actor
                                 )
                                 VALUES (
-                                    'history-transaction-removed', 'initiative-1', 'batch-removed',
-                                    'TRANSACTION_REMOVED', '{"reward_batch_id":"batch-removed"}'::JSONB,
-                                    '{"reward_batch_id":null}'::JSONB, 'merchant-1', 'operation-removed'
+                                    'history-transaction-removed', 'initiative-1',
+                                    'batch-removed', 'TRANSACTION_REMOVED',
+                                    '{"reward_batch_id":"batch-removed"}'::JSONB,
+                                    '{"reward_batch_id":null}'::JSONB,
+                                    'merchant-1'
                                 )
                                 """)
                         .fetch()
@@ -203,11 +200,13 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
         StepVerifier.create(databaseClient()
                         .sql("""
                                 INSERT INTO reward_batches (
-                                    id, initiative_id, merchant_id, month, pos_type, status, name, assignee_level
+                                    id, initiative_id, merchant_id, month, pos_type,
+                                    status, name, assignee_level
                                 )
                                 VALUES (
-                                    'history-batch-to-delete', 'initiative-history', 'merchant-history',
-                                    '2026-07', 'PHYSICAL', 'CREATED', 'July', 'L1'
+                                    'history-batch-to-delete', 'initiative-history',
+                                    'merchant-history', '2026-07', 'PHYSICAL',
+                                    'CREATED', 'July', 'L1'
                                 )
                                 """)
                         .fetch()
@@ -215,14 +214,15 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                         .then(databaseClient()
                                 .sql("""
                                         INSERT INTO reward_transaction_history (
-                                            transaction_id, initiative_id, target_reward_batch_id, event_type,
-                                            new_values, actor, operation_id
+                                            transaction_id, initiative_id,
+                                            target_reward_batch_id, event_type,
+                                            new_values, actor
                                         )
                                         VALUES (
                                             'history-transaction-2', 'initiative-history',
                                             'history-batch-to-delete', 'TRANSACTION_ASSIGNED',
                                             '{"status":"INVOICED"}'::JSONB,
-                                            'batch-worker', 'operation-2'
+                                            'batch-worker'
                                         )
                                         """)
                                 .fetch()
@@ -259,11 +259,11 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
         StepVerifier.create(databaseClient()
                         .sql("""
                                 INSERT INTO reward_transaction_history (
-                                    transaction_id, initiative_id, event_type, actor, operation_id
+                                    transaction_id, initiative_id, event_type, actor
                                 )
                                 VALUES (
-                                    'history-transaction-without-batch', 'initiative-1',
-                                    'STATUS_CHANGED', 'operator-1', 'operation-3'
+                                    'history-transaction-without-batch',
+                                    'initiative-1', 'STATUS_CHANGED', 'operator-1'
                                 )
                                 """)
                         .fetch()
@@ -277,15 +277,16 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
     void shouldAllowHistoryRowsWithoutChangedValuesWhenNewValuesAreNull() {
         StepVerifier.create(databaseClient()
                         .sql("""
-                            INSERT INTO reward_transaction_history (
-                                transaction_id, initiative_id, target_reward_batch_id,
-                                event_type, actor, operation_id
-                            )
-                            VALUES (
-                                'history-transaction-without-values', 'initiative-1', 'batch-1',
-                                'STATUS_CHANGED', 'operator-1', 'operation-4'
-                            )
-                            """)
+                                INSERT INTO reward_transaction_history (
+                                    transaction_id, initiative_id, target_reward_batch_id,
+                                    event_type, actor
+                                )
+                                VALUES (
+                                    'history-transaction-without-values',
+                                    'initiative-1', 'batch-1',
+                                    'STATUS_CHANGED', 'operator-1'
+                                )
+                                """)
                         .fetch()
                         .rowsUpdated())
                 .expectNext(1L)
@@ -298,12 +299,13 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                         .sql("""
                                 INSERT INTO reward_transaction_history (
                                     transaction_id, initiative_id, target_reward_batch_id,
-                                    event_type, previous_values, new_values, actor, operation_id
+                                    event_type, previous_values, new_values, actor
                                 )
                                 VALUES (
-                                    'history-transaction-invalid-previous', 'initiative-1', 'batch-1',
-                                    'STATUS_CHANGED', '[]'::JSONB, '{"status":"APPROVED"}'::JSONB,
-                                    'operator-1', 'operation-5'
+                                    'history-transaction-invalid-previous',
+                                    'initiative-1', 'batch-1',
+                                    'STATUS_CHANGED', '[]'::JSONB,
+                                    '{"status":"APPROVED"}'::JSONB, 'operator-1'
                                 )
                                 """)
                         .fetch()
@@ -316,12 +318,13 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                         .sql("""
                                 INSERT INTO reward_transaction_history (
                                     transaction_id, initiative_id, target_reward_batch_id,
-                                    event_type, previous_values, new_values, actor, operation_id
+                                    event_type, previous_values, new_values, actor
                                 )
                                 VALUES (
-                                    'history-transaction-invalid-new', 'initiative-1', 'batch-1',
-                                    'STATUS_CHANGED', '{"status":"TO_CHECK"}'::JSONB, '[]'::JSONB,
-                                    'operator-1', 'operation-6'
+                                    'history-transaction-invalid-new',
+                                    'initiative-1', 'batch-1',
+                                    'STATUS_CHANGED', '{"status":"TO_CHECK"}'::JSONB,
+                                    '[]'::JSONB, 'operator-1'
                                 )
                                 """)
                         .fetch()
@@ -353,8 +356,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
             String previousStatus,
             String newStatus,
             Boolean timestampIsRecent,
-            String actor,
-            String operationId
+            String actor
     ) {
     }
 

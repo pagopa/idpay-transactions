@@ -8,8 +8,7 @@ CREATE TABLE reward_transaction_history (
     previous_values JSONB NOT NULL DEFAULT '{}'::JSONB,
     new_values JSONB,
     event_timestamp TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    actor TEXT NOT NULL,
-    operation_id TEXT NOT NULL,
+    actor TEXT NOT NULL
 
     CONSTRAINT ck_reward_transaction_history_batch_reference
         CHECK (source_reward_batch_id IS NOT NULL OR target_reward_batch_id IS NOT NULL),
