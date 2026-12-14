@@ -183,6 +183,36 @@ class SqlRewardBatchEvaluationAdapterTest extends PostgresqlMigrationTestSupport
     }
 
     @Test
+    void shouldExcludeSyncOnlyRevocationsAndPreserveNullSyncStatusDuringSampling() {
+        StepVerifier.create(Flux.concat(
+                        insertBatch(BATCH_ID, RewardBatchStatus.SENT),
+                        insertTransaction("revoked-sync", SyncTrxStatus.REVOKED,
+                                RewardBatchTrxStatus.CONSULTABLE, 0),
+                        insertTransactionWithoutBatchStatus("revoked-sync-null-batch", SyncTrxStatus.REVOKED, 1),
+                        insertTransactionWithoutBatchStatus("eligible-null-sync", null, 2),
+                        insertTransaction("eligible", RewardBatchTrxStatus.CONSULTABLE, 3)
+                ).then(adapter.prepareEvaluation(BATCH_ID, INITIATIVE_ID, 100)))
+                .assertNext(batch -> assertEquals(RewardBatchStatus.EVALUATING, batch.getStatus()))
+                .verifyComplete();
+
+        StepVerifier.create(batchTransactionStates(BATCH_ID))
+                .assertNext(states -> {
+                    assertEquals(4, states.size());
+                    assertEquals(new TransactionState(
+                                    SyncTrxStatus.REVOKED.name(), RewardBatchTrxStatus.CONSULTABLE.name()),
+                            states.get("revoked-sync"));
+                    assertEquals(new TransactionState(SyncTrxStatus.REVOKED.name(), null),
+                            states.get("revoked-sync-null-batch"));
+                    assertEquals(new TransactionState(null, RewardBatchTrxStatus.TO_CHECK.name()),
+                            states.get("eligible-null-sync"));
+                    assertEquals(new TransactionState(
+                                    SyncTrxStatus.INVOICED.name(), RewardBatchTrxStatus.TO_CHECK.name()),
+                            states.get("eligible"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void shouldPrepareEmptySentBatchWithoutSamplingRows() {
         StepVerifier.create(insertBatch(BATCH_ID, RewardBatchStatus.SENT, BATCH_MONTH, 0L)
                         .then(adapter.prepareEvaluation(BATCH_ID, INITIATIVE_ID, 15)))
@@ -826,7 +856,12 @@ class SqlRewardBatchEvaluationAdapterTest extends PostgresqlMigrationTestSupport
     }
 
     private static Mono<Void> insertTransactionWithoutBatchStatus(String transactionId, int samplingKey) {
-        return databaseClient()
+        return insertTransactionWithoutBatchStatus(transactionId, SyncTrxStatus.INVOICED, samplingKey);
+    }
+
+    private static Mono<Void> insertTransactionWithoutBatchStatus(
+            String transactionId, SyncTrxStatus syncStatus, int samplingKey) {
+        var statement = databaseClient()
                 .sql("""
                         INSERT INTO reward_transactions (
                             transaction_id, initiative_id, reward_batch_id, status,
@@ -839,8 +874,11 @@ class SqlRewardBatchEvaluationAdapterTest extends PostgresqlMigrationTestSupport
                 .bind("id", transactionId)
                 .bind("initiativeId", INITIATIVE_ID)
                 .bind("batchId", BATCH_ID)
-                .bind("status", SyncTrxStatus.INVOICED.name())
-                .bind("samplingKey", samplingKey)
+                .bind("samplingKey", samplingKey);
+        statement = syncStatus == null
+                ? statement.bindNull("status", String.class)
+                : statement.bind("status", syncStatus.name());
+        return statement
                 .fetch()
                 .rowsUpdated()
                 .then();
