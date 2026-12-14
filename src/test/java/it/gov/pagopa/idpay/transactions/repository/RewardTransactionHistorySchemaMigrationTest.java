@@ -47,7 +47,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                                      FROM information_schema.columns
                                      WHERE table_schema = 'idpay-rimborsi'
                                        AND table_name = 'reward_transaction_history'
-                                       AND column_name = 'history_id'
+                                       AND column_name = 'id'
                                        AND data_type = 'bigint'
                                        AND is_identity = 'YES'
                                        AND identity_generation = 'BY DEFAULT') AS identity_column_count,
@@ -66,7 +66,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                                            (
                                                indexname = 'idx_reward_transaction_history_transaction_time'
                                                AND indexdef LIKE
-                                                   '%(transaction_id, event_timestamp DESC, history_id DESC)%'
+                                                   '%(transaction_id, event_timestamp DESC, id DESC)%'
                                            )
                                            OR (
                                                indexname = 'idx_reward_transaction_history_source_batch_time'
@@ -95,7 +95,7 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                                 row.get("index_count", Long.class)
                         ))
                         .one())
-                .expectNext(new HistoryTableShape(11L, 0L, 5L, 1L, 1L, 4L))
+                .expectNext(new HistoryTableShape(11L, 0L, 5L, 0L, 1L, 3L))
                 .verifyComplete();
     }
 
@@ -274,23 +274,22 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
     }
 
     @Test
-    void shouldRejectHistoryRowsWithoutChangedValues() {
+    void shouldAllowHistoryRowsWithoutChangedValuesWhenNewValuesAreNull() {
         StepVerifier.create(databaseClient()
                         .sql("""
-                                INSERT INTO reward_transaction_history (
-                                    transaction_id, initiative_id, target_reward_batch_id,
-                                    event_type, actor, operation_id
-                                )
-                                VALUES (
-                                    'history-transaction-without-values', 'initiative-1', 'batch-1',
-                                    'STATUS_CHANGED', 'operator-1', 'operation-4'
-                                )
-                                """)
+                            INSERT INTO reward_transaction_history (
+                                transaction_id, initiative_id, target_reward_batch_id,
+                                event_type, actor, operation_id
+                            )
+                            VALUES (
+                                'history-transaction-without-values', 'initiative-1', 'batch-1',
+                                'STATUS_CHANGED', 'operator-1', 'operation-4'
+                            )
+                            """)
                         .fetch()
                         .rowsUpdated())
-                .expectErrorMatches(throwable -> throwable.getMessage()
-                        .contains("ck_reward_transaction_history_has_changed_values"))
-                .verify();
+                .expectNext(1L)
+                .verifyComplete();
     }
 
     @Test

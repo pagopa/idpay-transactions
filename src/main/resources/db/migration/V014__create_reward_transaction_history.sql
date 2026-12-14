@@ -31,6 +31,3 @@ CREATE INDEX idx_reward_transaction_history_source_batch_time
 CREATE INDEX idx_reward_transaction_history_target_batch_time
     ON reward_transaction_history (target_reward_batch_id, event_timestamp DESC)
     WHERE target_reward_batch_id IS NOT NULL;
-
-CREATE INDEX idx_reward_transaction_history_operation
-    ON reward_transaction_history (operation_id);
