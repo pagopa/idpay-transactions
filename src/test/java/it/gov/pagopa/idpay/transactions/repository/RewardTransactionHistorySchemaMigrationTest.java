@@ -334,6 +334,36 @@ class RewardTransactionHistorySchemaMigrationTest extends PostgresqlMigrationTes
                 .verify();
     }
 
+    @Test
+    void shouldRejectHistoryRowsWhenBothChangedValuesAreEmpty() {
+        StepVerifier.create(databaseClient()
+                        .sql("""
+                            INSERT INTO reward_transaction_history (
+                                transaction_id,
+                                initiative_id,
+                                target_reward_batch_id,
+                                event_type,
+                                previous_values,
+                                new_values,
+                                actor
+                            )
+                            VALUES (
+                                'history-transaction-empty-values',
+                                'initiative-1',
+                                'batch-1',
+                                'STATUS_CHANGED',
+                                '{}'::JSONB,
+                                '{}'::JSONB,
+                                'operator-1'
+                            )
+                            """)
+                        .fetch()
+                        .rowsUpdated())
+                .expectErrorMatches(throwable -> throwable.getMessage()
+                        .contains("ck_reward_transaction_history_has_changed_values"))
+                .verify();
+    }
+
     private record HistoryTableShape(
             Long columns,
             Long foreignKeys,

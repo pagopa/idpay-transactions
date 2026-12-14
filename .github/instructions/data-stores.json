@@ -184,7 +184,8 @@
             "postgresql_tables": [
                 "idpay-database.idpay-rimborsi.reward_batches",
                 "idpay-database.idpay-rimborsi.reward_transactions",
-                "idpay-database.idpay-rimborsi.reports"
+                "idpay-database.idpay-rimborsi.reports",
+                "idpay-database.idpay-rimborsi.reward_transaction_history"
             ]
         },
         {
