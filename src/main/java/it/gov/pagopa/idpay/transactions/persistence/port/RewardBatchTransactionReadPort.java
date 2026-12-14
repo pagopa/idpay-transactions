@@ -28,4 +28,6 @@ public interface RewardBatchTransactionReadPort {
     );
 
     Flux<String> findBatchTransactionIds(String rewardBatchId, String initiativeId, int limit, int offset);
+
+    Flux<String> findNonRevokedBatchTransactionIds(String rewardBatchId, String initiativeId, int limit, int offset);
 }

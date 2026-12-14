@@ -819,13 +819,24 @@ class SqlRewardTransactionSearchAdapterTest extends PostgresqlMigrationTestSuppo
         otherInitiativeTrx.setRewardBatchId("other-initiative-batch");
         otherInitiativeTrx.setInitiatives(List.of("other-initiative"));
 
+        RewardTransaction revokedTrx = transaction(
+                "batch-trx-revoked",
+                SyncTrxStatus.REVOKED,
+                RewardBatchTrxStatus.CONSULTABLE,
+                5
+        );
+        revokedTrx.setRewardBatchId(BATCH_ID);
+
         StepVerifier.create(createBatch()
                         .then(createBatch("other-batch", "2026-08"))
                         .then(createCustomBatch("other-initiative-batch", "other-initiative", MERCHANT_ID, "2026-08"))
-                        .then(seed(trx1, trx2, otherBatchTrx, otherInitiativeTrx))
+                        .then(seed(trx1, trx2, otherBatchTrx, otherInitiativeTrx, revokedTrx))
                         .thenMany(adapter.findBatchTransactionIds(BATCH_ID, INITIATIVE_ID, 10, 0)))
-                .expectNextMatches(id -> List.of("batch-trx-1", "batch-trx-2").contains(id))
-                .expectNextMatches(id -> List.of("batch-trx-1", "batch-trx-2").contains(id))
+                .expectNextCount(3)
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findNonRevokedBatchTransactionIds(BATCH_ID, INITIATIVE_ID, 10, 0))
+                .expectNext("batch-trx-1", "batch-trx-2")
                 .verifyComplete();
     }
 

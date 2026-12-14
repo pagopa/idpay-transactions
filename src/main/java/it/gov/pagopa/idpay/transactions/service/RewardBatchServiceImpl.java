@@ -331,7 +331,7 @@ public class RewardBatchServiceImpl implements RewardBatchService {
 
     private Mono<Void> syncPaymentTransactionsToRewarded(String rewardBatchId, String initiativeId, int offset) {
         return rewardBatchTransactionReadPort
-                .findBatchTransactionIds(rewardBatchId, initiativeId, PAYMENT_STATUS_READ_PAGE_SIZE, offset)
+                .findNonRevokedBatchTransactionIds(rewardBatchId, initiativeId, PAYMENT_STATUS_READ_PAGE_SIZE, offset)
                 .filter(Objects::nonNull)
                 .collectList()
                 .flatMap(pageTransactionIds -> {

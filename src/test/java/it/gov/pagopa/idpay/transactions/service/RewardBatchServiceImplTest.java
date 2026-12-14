@@ -119,7 +119,7 @@ class RewardBatchServiceImplTest {
         RewardBatch sent = RewardBatch.builder().id("batch").build();
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
                 .thenReturn(reactor.core.publisher.Flux.just(sent));
-        when(transactionReadPort.findBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
+        when(transactionReadPort.findNonRevokedBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
                 .thenReturn(Flux.just("trx-1", "trx-2"), Flux.empty());
         when(paymentRestClient.updateTransactionsStatus(java.util.Set.of("trx-1", "trx-2"), SyncTrxStatus.REWARDED))
                 .thenReturn(Mono.just(2));
@@ -144,7 +144,7 @@ class RewardBatchServiceImplTest {
         RewardBatch second = RewardBatch.builder().id("batch-2").build();
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
                 .thenReturn(Flux.just(first, second));
-        when(transactionReadPort.findBatchTransactionIds(anyString(), eq("initiative"), anyInt(), anyInt()))
+        when(transactionReadPort.findNonRevokedBatchTransactionIds(anyString(), eq("initiative"), anyInt(), anyInt()))
                 .thenReturn(Flux.empty());
         when(decisionPort.prepareEvaluation("batch-1", "initiative", 15)).thenReturn(Mono.just(first));
         when(decisionPort.prepareEvaluation("batch-2", "initiative", 15)).thenReturn(Mono.just(second));
@@ -164,7 +164,7 @@ class RewardBatchServiceImplTest {
         RuntimeException failure = new IllegalStateException("payment status update failed");
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
                 .thenReturn(Flux.just(sent));
-        when(transactionReadPort.findBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
+        when(transactionReadPort.        findNonRevokedBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
                 .thenReturn(Flux.just("trx-1"));
         when(paymentRestClient.updateTransactionsStatus(Set.of("trx-1"), SyncTrxStatus.REWARDED))
                 .thenReturn(Mono.error(failure));
@@ -185,7 +185,7 @@ class RewardBatchServiceImplTest {
 
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
                 .thenReturn(Flux.just(sent));
-        when(transactionReadPort.findBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
+        when(transactionReadPort.        findNonRevokedBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
                 .thenReturn(Flux.fromIterable(transactionIds), Flux.empty());
         when(paymentRestClient.updateTransactionsStatus(any(), eq(SyncTrxStatus.REWARDED)))
                 .thenAnswer(invocation -> {
@@ -967,7 +967,7 @@ class RewardBatchServiceImplTest {
                 .thenReturn(Mono.just(sent));
         when(lifecyclePort.findBatchWithStatus("missing", "initiative", RewardBatchStatus.SENT))
                 .thenReturn(Mono.empty());
-        when(transactionReadPort.findBatchTransactionIds(eq("sent"), eq("initiative"), anyInt(), anyInt()))
+        when(transactionReadPort.findNonRevokedBatchTransactionIds(eq("sent"), eq("initiative"), anyInt(), anyInt()))
                 .thenReturn(Flux.just("trx-1"), Flux.empty());
         when(paymentRestClient.updateTransactionsStatus(java.util.Set.of("trx-1"), SyncTrxStatus.REWARDED))
                 .thenReturn(Mono.just(1));

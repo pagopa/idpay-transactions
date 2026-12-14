@@ -451,4 +451,19 @@ public class SqlRewardTransactionSearchAdapter implements
                         .offset(offset))
                 .map(row -> row.get(REWARD_TRANSACTIONS.TRANSACTION_ID));
     }
+
+    @Override
+    public Flux<String> findNonRevokedBatchTransactionIds(String rewardBatchId, String initiativeId, int limit, int offset) {
+        return Flux.from(dslContext.select(REWARD_TRANSACTIONS.TRANSACTION_ID)
+                        .from(REWARD_TRANSACTIONS)
+                        .where(REWARD_TRANSACTIONS.REWARD_BATCH_ID.eq(rewardBatchId)
+                                .and(REWARD_TRANSACTIONS.INITIATIVE_ID.eq(initiativeId))
+                                .and(REWARD_TRANSACTIONS.STATUS.isDistinctFrom(SyncTrxStatus.REVOKED.name())))
+                        .orderBy(REWARD_TRANSACTIONS.TRANSACTION_ID.asc())
+                        .limit(limit)
+                        .offset(offset))
+                .map(row -> row.get(REWARD_TRANSACTIONS.TRANSACTION_ID));
+    }
+
+
 }
