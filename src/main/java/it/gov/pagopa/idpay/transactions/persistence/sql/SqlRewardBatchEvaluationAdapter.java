@@ -186,8 +186,9 @@ public class SqlRewardBatchEvaluationAdapter implements RewardBatchTransactionDe
                                         .where(sampledTransactions.REWARD_BATCH_ID.eq(rewardBatchId)
                                                 .and(sampledTransactions.INITIATIVE_ID.eq(initiativeId))
                                                 .and(sampledTransactions.REWARD_BATCH_TRX_STATUS.isNull()
-                                                        .or(sampledTransactions.REWARD_BATCH_TRX_STATUS.ne(
-                                                                RewardBatchTrxStatus.SUSPENDED.name()
+                                                        .or(sampledTransactions.REWARD_BATCH_TRX_STATUS.notIn(
+                                                                RewardBatchTrxStatus.SUSPENDED.name(),
+                                                                RewardBatchTrxStatus.REVOKED.name()
                                                         ))))
                                         .orderBy(
                                                 sampledTransactions.SAMPLING_KEY.asc(),

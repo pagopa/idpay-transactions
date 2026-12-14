@@ -141,6 +141,47 @@ class SqlRewardBatchEvaluationAdapterTest extends PostgresqlMigrationTestSupport
                 .verifyComplete();
     }
 
+    @ParameterizedTest
+    @MethodSource("revokedBatchStatusSyncCases")
+    void shouldExcludeRevokedAndSuspendedRowsWhileSamplingNullAndConsultableStatuses(
+            SyncTrxStatus revokedSyncStatus
+    ) {
+        String revokedTransactionId = "revoked-batch-" + revokedSyncStatus;
+
+        StepVerifier.create(Flux.concat(
+                        insertBatch(BATCH_ID, RewardBatchStatus.SENT),
+                        insertTransaction(revokedTransactionId, revokedSyncStatus, RewardBatchTrxStatus.REVOKED, 0),
+                        insertTransaction("suspended-early", RewardBatchTrxStatus.SUSPENDED, 1),
+                        insertTransaction("consultable", RewardBatchTrxStatus.CONSULTABLE, 3),
+                        insertTransactionWithoutBatchStatus("null-status", 4)
+                ).then(adapter.prepareEvaluation(BATCH_ID, INITIATIVE_ID, 100)))
+                .assertNext(batch -> assertEquals(RewardBatchStatus.EVALUATING, batch.getStatus()))
+                .verifyComplete();
+
+        StepVerifier.create(Mono.zip(
+                        projectedBatch(BATCH_ID),
+                        batchTransactionStates(BATCH_ID)
+                ))
+                .assertNext(result -> {
+                    Map<String, TransactionState> states = result.getT2();
+                    assertEquals(RewardBatchStatus.EVALUATING, result.getT1().getStatus());
+                    assertEquals(4, states.size());
+                    assertEquals(new TransactionState(
+                                    revokedSyncStatus.name(), RewardBatchTrxStatus.REVOKED.name()),
+                            states.get(revokedTransactionId));
+                    assertEquals(new TransactionState(
+                                    SyncTrxStatus.INVOICED.name(), RewardBatchTrxStatus.SUSPENDED.name()),
+                            states.get("suspended-early"));
+                    assertEquals(new TransactionState(
+                                    SyncTrxStatus.INVOICED.name(), RewardBatchTrxStatus.TO_CHECK.name()),
+                            states.get("consultable"));
+                    assertEquals(new TransactionState(
+                                    SyncTrxStatus.INVOICED.name(), RewardBatchTrxStatus.TO_CHECK.name()),
+                            states.get("null-status"));
+                })
+                .verifyComplete();
+    }
+
     @Test
     void shouldPrepareEmptySentBatchWithoutSamplingRows() {
         StepVerifier.create(insertBatch(BATCH_ID, RewardBatchStatus.SENT, BATCH_MONTH, 0L)
@@ -663,6 +704,11 @@ class SqlRewardBatchEvaluationAdapterTest extends PostgresqlMigrationTestSupport
                 )
                 .flatMap(signal -> decisions.stream()
                         .map(decision -> Arguments.of(signal.syncStatus(), signal.batchStatus(), decision)));
+    }
+
+    private static Stream<Arguments> revokedBatchStatusSyncCases() {
+        return Stream.of(SyncTrxStatus.INVOICED, SyncTrxStatus.REVOKED)
+                .map(syncStatus -> Arguments.of(syncStatus));
     }
 
     private static BatchAggregateProjection aggregateProjection(RewardBatch batch) {
