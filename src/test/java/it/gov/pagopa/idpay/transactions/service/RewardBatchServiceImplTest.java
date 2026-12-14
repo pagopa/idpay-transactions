@@ -119,8 +119,10 @@ class RewardBatchServiceImplTest {
         RewardBatch sent = RewardBatch.builder().id("batch").build();
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
                 .thenReturn(reactor.core.publisher.Flux.just(sent));
-        when(transactionReadPort.findNonRevokedBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
-                .thenReturn(Flux.just("trx-1", "trx-2"), Flux.empty());
+        when(transactionReadPort.findBatchNonRevokedTransactionIds(eq("batch"), eq("initiative"), eq(1000), isNull()))
+                .thenReturn(Flux.just("trx-1", "trx-2"));
+        when(transactionReadPort.findBatchNonRevokedTransactionIds(eq("batch"), eq("initiative"), eq(1000), eq("trx-2")))
+                .thenReturn(Flux.empty());
         when(paymentRestClient.updateTransactionsStatus(java.util.Set.of("trx-1", "trx-2"), SyncTrxStatus.REWARDED))
                 .thenReturn(Mono.just(2));
         when(decisionPort.prepareEvaluation("batch", "initiative", 15)).thenReturn(Mono.just(sent));
@@ -139,12 +141,60 @@ class RewardBatchServiceImplTest {
     }
 
     @Test
+    void evaluationAdvancesUsingLastIdOfEachPageBeforePreparingBatch() {
+        RewardBatch sent = RewardBatch.builder().id("batch").build();
+        when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
+                .thenReturn(Flux.just(sent));
+        when(transactionReadPort.findBatchNonRevokedTransactionIds("batch", "initiative", 1000, null))
+                .thenReturn(Flux.just("trx-1", "trx-10"));
+        when(transactionReadPort.findBatchNonRevokedTransactionIds("batch", "initiative", 1000, "trx-10"))
+                .thenReturn(Flux.just("trx-2"));
+        when(transactionReadPort.findBatchNonRevokedTransactionIds("batch", "initiative", 1000, "trx-2"))
+                .thenReturn(Flux.empty());
+        when(paymentRestClient.updateTransactionsStatus(any(), eq(SyncTrxStatus.REWARDED)))
+                .thenReturn(Mono.just(1));
+        when(decisionPort.prepareEvaluation("batch", "initiative", 15))
+                .thenReturn(Mono.just(sent));
+
+        StepVerifier.create(service.evaluatingRewardBatches(null, "initiative"))
+                .expectNext(1L)
+                .verifyComplete();
+
+        InOrder order = inOrder(transactionReadPort, paymentRestClient, decisionPort);
+        order.verify(transactionReadPort).findBatchNonRevokedTransactionIds("batch", "initiative", 1000, null);
+        order.verify(paymentRestClient).updateTransactionsStatus(Set.of("trx-1", "trx-10"), SyncTrxStatus.REWARDED);
+        order.verify(transactionReadPort).findBatchNonRevokedTransactionIds("batch", "initiative", 1000, "trx-10");
+        order.verify(paymentRestClient).updateTransactionsStatus(Set.of("trx-2"), SyncTrxStatus.REWARDED);
+        order.verify(transactionReadPort).findBatchNonRevokedTransactionIds("batch", "initiative", 1000, "trx-2");
+        order.verify(decisionPort).prepareEvaluation("batch", "initiative", 15);
+        order.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void evaluationPreparesBatchWithoutPaymentCallsWhenFirstPageIsEmpty() {
+        RewardBatch sent = RewardBatch.builder().id("batch").build();
+        when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
+                .thenReturn(Flux.just(sent));
+        when(transactionReadPort.findBatchNonRevokedTransactionIds("batch", "initiative", 1000, null))
+                .thenReturn(Flux.empty());
+        when(decisionPort.prepareEvaluation("batch", "initiative", 15))
+                .thenReturn(Mono.just(sent));
+
+        StepVerifier.create(service.evaluatingRewardBatches(null, "initiative"))
+                .expectNext(1L)
+                .verifyComplete();
+
+        verifyNoInteractions(paymentRestClient);
+        verify(decisionPort).prepareEvaluation("batch", "initiative", 15);
+    }
+
+    @Test
     void evaluationReadsControlThresholdOnceForMultipleBatches() {
         RewardBatch first = RewardBatch.builder().id("batch-1").build();
         RewardBatch second = RewardBatch.builder().id("batch-2").build();
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
                 .thenReturn(Flux.just(first, second));
-        when(transactionReadPort.findNonRevokedBatchTransactionIds(anyString(), eq("initiative"), anyInt(), anyInt()))
+        when(transactionReadPort.findBatchNonRevokedTransactionIds(anyString(), eq("initiative"), anyInt(), isNull()))
                 .thenReturn(Flux.empty());
         when(decisionPort.prepareEvaluation("batch-1", "initiative", 15)).thenReturn(Mono.just(first));
         when(decisionPort.prepareEvaluation("batch-2", "initiative", 15)).thenReturn(Mono.just(second));
@@ -164,7 +214,7 @@ class RewardBatchServiceImplTest {
         RuntimeException failure = new IllegalStateException("payment status update failed");
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
                 .thenReturn(Flux.just(sent));
-        when(transactionReadPort.        findNonRevokedBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
+        when(transactionReadPort.findBatchNonRevokedTransactionIds(eq("batch"), eq("initiative"), anyInt(), isNull()))
                 .thenReturn(Flux.just("trx-1"));
         when(paymentRestClient.updateTransactionsStatus(Set.of("trx-1"), SyncTrxStatus.REWARDED))
                 .thenReturn(Mono.error(failure));
@@ -174,19 +224,24 @@ class RewardBatchServiceImplTest {
                 .verify();
 
         verify(decisionPort, never()).prepareEvaluation("batch", "initiative", 15);
+        verify(transactionReadPort, times(1))
+                .findBatchNonRevokedTransactionIds(eq("batch"), eq("initiative"), anyInt(), isNull());
+        verifyNoMoreInteractions(transactionReadPort);
     }
 
     @Test
     void evaluationSplitsPaymentStatusUpdateIntoBatchesOfAtMost100Ids() {
         RewardBatch sent = RewardBatch.builder().id("batch").build();
         List<String> transactionIds = IntStream.rangeClosed(1, 205)
-                .mapToObj(i -> "trx-" + i)
+                .mapToObj(i -> "trx-%03d".formatted(i))
                 .toList();
 
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))
                 .thenReturn(Flux.just(sent));
-        when(transactionReadPort.        findNonRevokedBatchTransactionIds(eq("batch"), eq("initiative"), anyInt(), anyInt()))
-                .thenReturn(Flux.fromIterable(transactionIds), Flux.empty());
+        when(transactionReadPort.findBatchNonRevokedTransactionIds(eq("batch"), eq("initiative"), anyInt(), isNull()))
+                .thenReturn(Flux.fromIterable(transactionIds));
+        when(transactionReadPort.findBatchNonRevokedTransactionIds(eq("batch"), eq("initiative"), anyInt(), eq("trx-205")))
+                .thenReturn(Flux.empty());
         when(paymentRestClient.updateTransactionsStatus(any(), eq(SyncTrxStatus.REWARDED)))
                 .thenAnswer(invocation -> {
                     Set<String> chunk = invocation.getArgument(0);
@@ -967,8 +1022,10 @@ class RewardBatchServiceImplTest {
                 .thenReturn(Mono.just(sent));
         when(lifecyclePort.findBatchWithStatus("missing", "initiative", RewardBatchStatus.SENT))
                 .thenReturn(Mono.empty());
-        when(transactionReadPort.findNonRevokedBatchTransactionIds(eq("sent"), eq("initiative"), anyInt(), anyInt()))
-                .thenReturn(Flux.just("trx-1"), Flux.empty());
+        when(transactionReadPort.findBatchNonRevokedTransactionIds(eq("sent"), eq("initiative"), anyInt(), isNull()))
+                .thenReturn(Flux.just("trx-1"));
+        when(transactionReadPort.findBatchNonRevokedTransactionIds(eq("sent"), eq("initiative"), anyInt(), eq("trx-1")))
+                .thenReturn(Flux.empty());
         when(paymentRestClient.updateTransactionsStatus(java.util.Set.of("trx-1"), SyncTrxStatus.REWARDED))
                 .thenReturn(Mono.just(1));
         when(decisionPort.prepareEvaluation("sent", "initiative", 15)).thenReturn(Mono.just(sent));

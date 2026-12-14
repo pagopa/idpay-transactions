@@ -326,12 +326,14 @@ public class RewardBatchServiceImpl implements RewardBatchService {
     }
 
     private Mono<Void> syncPaymentTransactionsToRewarded(String rewardBatchId, String initiativeId) {
-        return syncPaymentTransactionsToRewarded(rewardBatchId, initiativeId, 0);
+        return syncPaymentTransactionsToRewarded(rewardBatchId, initiativeId, null);
     }
 
-    private Mono<Void> syncPaymentTransactionsToRewarded(String rewardBatchId, String initiativeId, int offset) {
+    private Mono<Void> syncPaymentTransactionsToRewarded(
+            String rewardBatchId, String initiativeId, String lastTransactionId) {
         return rewardBatchTransactionReadPort
-                .findNonRevokedBatchTransactionIds(rewardBatchId, initiativeId, PAYMENT_STATUS_READ_PAGE_SIZE, offset)
+                .findBatchNonRevokedTransactionIds(
+                        rewardBatchId, initiativeId, PAYMENT_STATUS_READ_PAGE_SIZE, lastTransactionId)
                 .filter(Objects::nonNull)
                 .collectList()
                 .flatMap(pageTransactionIds -> {
@@ -347,7 +349,7 @@ public class RewardBatchServiceImpl implements RewardBatchService {
                             .then(Mono.defer(() -> syncPaymentTransactionsToRewarded(
                                     rewardBatchId,
                                     initiativeId,
-                                    offset + PAYMENT_STATUS_READ_PAGE_SIZE
+                                    pageTransactionIds.getLast()
                             )));
                 });
     }

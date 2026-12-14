@@ -835,9 +835,81 @@ class SqlRewardTransactionSearchAdapterTest extends PostgresqlMigrationTestSuppo
                 .expectNextCount(3)
                 .verifyComplete();
 
-        StepVerifier.create(adapter.findNonRevokedBatchTransactionIds(BATCH_ID, INITIATIVE_ID, 10, 0))
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 10, null))
                 .expectNext("batch-trx-1", "batch-trx-2")
                 .verifyComplete();
+    }
+
+    @Test
+    void shouldPageNonRevokedIdsInExclusiveTextOrder() {
+        StepVerifier.create(createBatch()
+                        .then(seed(batchTransaction("trx-2", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-10", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-1", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE)))
+                        .thenMany(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, null)))
+                .expectNext("trx-1", "trx-10")
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, "trx-10"))
+                .expectNext("trx-2")
+                .verifyComplete();
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, "trx-2"))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldSkipRevokedRangeAndPreserveNullStatuses() {
+        RewardTransaction nullStatus = batchTransaction("trx-4", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE);
+        nullStatus.setStatus(null);
+        RewardTransaction bothNull = batchTransaction("trx-6", SyncTrxStatus.INVOICED, null);
+        bothNull.setStatus(null);
+
+        StepVerifier.create(createBatch()
+                        .then(seed(
+                                batchTransaction("trx-1", SyncTrxStatus.REVOKED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-2", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.REVOKED),
+                                batchTransaction("trx-3", SyncTrxStatus.REVOKED, RewardBatchTrxStatus.REVOKED),
+                                nullStatus,
+                                batchTransaction("trx-5", SyncTrxStatus.INVOICED, null),
+                                bothNull))
+                        .thenMany(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 1, null)))
+                .expectNext("trx-4")
+                .verifyComplete();
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 10, "trx-4"))
+                .expectNext("trx-5", "trx-6")
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldNotSkipNextIdWhenPreviouslyReadTransactionIsRevoked() {
+        StepVerifier.create(createBatch()
+                        .then(seed(
+                                batchTransaction("trx-1", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-2", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-3", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE)))
+                        .thenMany(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, null)))
+                .expectNext("trx-1", "trx-2")
+                .verifyComplete();
+
+        StepVerifier.create(databaseClient().sql("""
+                        UPDATE reward_transactions
+                        SET status = 'REVOKED', reward_batch_trx_status = 'REVOKED'
+                        WHERE transaction_id = 'trx-2'
+                        """)
+                        .fetch().rowsUpdated())
+                .expectNext(1L)
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, "trx-2"))
+                .expectNext("trx-3")
+                .verifyComplete();
+    }
+
+    private static RewardTransaction batchTransaction(
+            String id, SyncTrxStatus status, RewardBatchTrxStatus batchStatus) {
+        RewardTransaction transaction = transaction(id, status, batchStatus, 0);
+        transaction.setRewardBatchId(BATCH_ID);
+        return transaction;
     }
 
     private Mono<Void> createCustomBatch(String batchId, String initiativeId, String merchantId, String month) {

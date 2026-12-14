@@ -453,17 +453,22 @@ public class SqlRewardTransactionSearchAdapter implements
     }
 
     @Override
-    public Flux<String> findNonRevokedBatchTransactionIds(String rewardBatchId, String initiativeId, int limit, int offset) {
+    public Flux<String> findBatchNonRevokedTransactionIds(
+            String rewardBatchId, String initiativeId, int limit, String lastTransactionId) {
+        Condition condition = REWARD_TRANSACTIONS.REWARD_BATCH_ID.eq(rewardBatchId)
+                .and(REWARD_TRANSACTIONS.INITIATIVE_ID.eq(initiativeId))
+                .and(REWARD_TRANSACTIONS.STATUS.isDistinctFrom(SyncTrxStatus.REVOKED.name()))
+                .and(REWARD_TRANSACTIONS.REWARD_BATCH_TRX_STATUS
+                        .isDistinctFrom(RewardBatchTrxStatus.REVOKED.name()));
+        if (lastTransactionId != null) {
+            condition = condition.and(REWARD_TRANSACTIONS.TRANSACTION_ID.gt(lastTransactionId));
+        }
+
         return Flux.from(dslContext.select(REWARD_TRANSACTIONS.TRANSACTION_ID)
                         .from(REWARD_TRANSACTIONS)
-                        .where(REWARD_TRANSACTIONS.REWARD_BATCH_ID.eq(rewardBatchId)
-                                .and(REWARD_TRANSACTIONS.INITIATIVE_ID.eq(initiativeId))
-                                .and(REWARD_TRANSACTIONS.STATUS.isDistinctFrom(SyncTrxStatus.REVOKED.name())))
+                        .where(condition)
                         .orderBy(REWARD_TRANSACTIONS.TRANSACTION_ID.asc())
-                        .limit(limit)
-                        .offset(offset))
+                        .limit(limit))
                 .map(row -> row.get(REWARD_TRANSACTIONS.TRANSACTION_ID));
     }
-
-
 }
