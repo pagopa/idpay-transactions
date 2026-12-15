@@ -200,7 +200,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
                                                 csvValidationResult.rows(),
                                                 csvValidationResult.merchantId(),
                                                 merchantDetail.getBusinessName(),
-                                                bytes
+                                                csvValidationResult.normalizedContent().getBytes(StandardCharsets.UTF_8)
                                         )));
                             });
                 })
@@ -339,13 +339,18 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             throw new FileProcessingInvalidHeaderException(ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
         }
 
+        List<String> normalizedLines = new ArrayList<>();
+        normalizedLines.add(formatNormalizedRow(splitCsvColumns(header, delimiter)));
+
         long rowCounter = 0;
         String merchantId = null;
         for (String rawLine : lines.subList(1, lines.size())) {
             String line = normalizeCsvLine(rawLine);
             if (!isLineWithoutData(line)) {
-                String lineMerchantId = extractMerchantId(line, delimiter);
+                String[] columns = splitCsvColumns(line, delimiter);
+                String lineMerchantId = extractMerchantId(columns);
                 merchantId = resolveMerchantId(merchantId, lineMerchantId);
+                normalizedLines.add(formatNormalizedRow(columns));
                 rowCounter = incrementAndValidateRowCounter(rowCounter);
             }
         }
@@ -354,11 +359,18 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             throw new FileProcessingEmptyFileException(ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE);
         }
 
-        return new CsvValidationResult(rowCounter, merchantId);
+        return new CsvValidationResult(rowCounter, merchantId, String.join("\n", normalizedLines));
     }
 
-    private String extractMerchantId(String line, String delimiter) {
-        String[] columns = splitCsvColumns(line, delimiter);
+    private String formatNormalizedRow(String[] columns) {
+        return columns[0].trim()
+                + CSV_DELIMITER_SEMICOLON
+                + columns[1].trim()
+                + CSV_DELIMITER_SEMICOLON
+                + columns[2].trim();
+    }
+
+    private String extractMerchantId(String[] columns) {
         if (columns.length != EXPECTED_COLUMNS) {
             throw new FileProcessingInvalidHeaderException(ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
         }
@@ -474,7 +486,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         return new FileProcessingTechnicalException(ERROR_MESSAGE_FILE_PROCESSING_TECHNICAL_ERROR, unwrapped);
     }
 
-    private record CsvValidationResult(long rows, String merchantId) {
+    private record CsvValidationResult(long rows, String merchantId, String normalizedContent) {
     }
 
     private record UploadPersistenceContext(
