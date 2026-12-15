@@ -610,11 +610,13 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldUploadNormalizedCsvWithoutBomTrailingDelimitersOrBlankLines() {
-        String rawCsv = "\uFEFFIdTransazione;IdEsercente;CodiceVoucher;\n"
-                + "TRX1;merchant-123;VC1;\n"
-                + "TRX2;merchant-123;VC2\r\n"
-                + "\n"
-                + ";;;\n";
+        String rawCsv = "\uFEFF" + """
+                IdTransazione;IdEsercente;CodiceVoucher;
+                TRX1;merchant-123;VC1;
+                TRX2;merchant-123;VC2
+
+                ;;;
+                """;
         FilePart filePart = csvFilePart("decadute.csv", rawCsv);
         java.util.concurrent.atomic.AtomicReference<String> uploadedContent = new java.util.concurrent.atomic.AtomicReference<>();
 
@@ -643,9 +645,11 @@ class FileProcessingRequestServiceImplTest {
 
     @Test
     void shouldNormalizeCommaDelimitedCsvToSemicolonDelimitedCsvBeforeUpload() {
-        String rawCsv = "\uFEFFIdTransazione, IdEsercente , CodiceVoucher,\n"
-                + " TRX1 , merchant-123 , VC1 ,\n"
-                + "TRX2,merchant-123,VC2\n";
+        String rawCsv = "\uFEFF" + """
+                IdTransazione, IdEsercente , CodiceVoucher,
+                 TRX1 , merchant-123 , VC1 ,
+                TRX2,merchant-123,VC2
+                """;
         FilePart filePart = csvFilePart("decadute-comma.csv", rawCsv);
         java.util.concurrent.atomic.AtomicReference<String> uploadedContent = new java.util.concurrent.atomic.AtomicReference<>();
 
@@ -668,6 +672,38 @@ class FileProcessingRequestServiceImplTest {
 
         assertEquals(
                 "IdTransazione;IdEsercente;CodiceVoucher\nTRX1;merchant-123;VC1\nTRX2;merchant-123;VC2",
+                uploadedContent.get()
+        );
+    }
+
+    @Test
+    void shouldQuoteNormalizedFieldContainingSemicolonFromCommaDelimitedCsv() {
+        String rawCsv = """
+                IdTransazione,IdEsercente,CodiceVoucher
+                TRX1,merchant-123,VC;1
+                """;
+        FilePart filePart = csvFilePart("decadute-semicolon-in-value.csv", rawCsv);
+        java.util.concurrent.atomic.AtomicReference<String> uploadedContent = new java.util.concurrent.atomic.AtomicReference<>();
+
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenAnswer(invocation -> {
+                    InputStream is = invocation.getArgument(0);
+                    uploadedContent.set(new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                    return Mono.just(mock(Response.class));
+                });
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.just("run-3"));
+
+        StepVerifier.create(service.uploadFileProcessingRequest("L1", "initiative", REQUEST_TYPE, filePart))
+                .assertNext(response -> assertEquals("IN_PROCESS", response.getStatus()))
+                .verifyComplete();
+
+        assertEquals(
+                "IdTransazione;IdEsercente;CodiceVoucher\nTRX1;merchant-123;\"VC;1\"",
                 uploadedContent.get()
         );
     }

@@ -363,11 +363,22 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
     }
 
     private String formatNormalizedRow(String[] columns) {
-        return columns[0].trim()
+        return formatNormalizedField(columns[0])
                 + CSV_DELIMITER_SEMICOLON
-                + columns[1].trim()
+                + formatNormalizedField(columns[1])
                 + CSV_DELIMITER_SEMICOLON
-                + columns[2].trim();
+                + formatNormalizedField(columns[2]);
+    }
+
+    private String formatNormalizedField(String rawField) {
+        String trimmed = rawField.trim();
+        boolean alreadyQuoted = trimmed.length() >= 2
+                && trimmed.startsWith("\"")
+                && trimmed.endsWith("\"");
+        if (!alreadyQuoted && (trimmed.contains(CSV_DELIMITER_SEMICOLON) || trimmed.contains("\""))) {
+            return "\"" + trimmed.replace("\"", "\\\"") + "\"";
+        }
+        return trimmed;
     }
 
     private String extractMerchantId(String[] columns) {
