@@ -708,6 +708,52 @@ class FileProcessingRequestServiceImplTest {
         );
     }
 
+    @Test
+    void shouldPreserveTrailingSemicolonInCommaDelimitedCsvAndTrailingCommaInSemicolonDelimitedCsv() {
+        String commaCsv = """
+                IdTransazione,IdEsercente,CodiceVoucher
+                TRX1,merchant-123,VC;
+                """;
+        String semicolonCsv = """
+                IdTransazione;IdEsercente;CodiceVoucher
+                TRX1;merchant-123;VC,
+                """;
+        java.util.concurrent.atomic.AtomicReference<String> uploadedContent = new java.util.concurrent.atomic.AtomicReference<>();
+
+        when(merchantRestClient.getMerchantDetail("merchant-123", "initiative"))
+                .thenReturn(Mono.just(MerchantDetailDTO.builder().businessName("Merchant Biz").build()));
+        when(fileProcessingStorageClient.upload(any(InputStream.class), anyString(), eq("text/csv")))
+                .thenAnswer(invocation -> {
+                    InputStream is = invocation.getArgument(0);
+                    uploadedContent.set(new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                    return Mono.just(mock(Response.class));
+                });
+        when(fileProcessingRequestPort.insertFileProcessingRequest(any(FileProcessingRequest.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(fileProcessingPipelineService.triggerFileProcessingPipeline(any(FileProcessingRequest.class)))
+                .thenReturn(Mono.just("run-4"));
+
+        StepVerifier.create(service.uploadFileProcessingRequest(
+                        "L1", "initiative", REQUEST_TYPE, csvFilePart("comma.csv", commaCsv)))
+                .assertNext(response -> assertEquals("IN_PROCESS", response.getStatus()))
+                .verifyComplete();
+
+        assertEquals(
+                "IdTransazione;IdEsercente;CodiceVoucher\nTRX1;merchant-123;\"VC;\"",
+                uploadedContent.get()
+        );
+
+        StepVerifier.create(service.uploadFileProcessingRequest(
+                        "L1", "initiative", REQUEST_TYPE, csvFilePart("semicolon.csv", semicolonCsv)))
+                .assertNext(response -> assertEquals("IN_PROCESS", response.getStatus()))
+                .verifyComplete();
+
+        assertEquals(
+                "IdTransazione;IdEsercente;CodiceVoucher\nTRX1;merchant-123;VC,",
+                uploadedContent.get()
+        );
+    }
+
     private static FileProcessingRequestQuery query(
             String initiativeId,
             String requestType,

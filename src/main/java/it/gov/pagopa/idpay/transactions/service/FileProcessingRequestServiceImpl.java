@@ -332,8 +332,9 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
             throw new FileProcessingEmptyFileException(ERROR_MESSAGE_FILE_PROCESSING_EMPTY_FILE);
         }
 
-        String header = normalizeCsvLine(lines.getFirst());
-        String delimiter = detectDelimiter(header);
+        String rawHeader = lines.getFirst().replace("\uFEFF", "");
+        String delimiter = detectDelimiter(rawHeader);
+        String header = normalizeCsvLine(rawHeader, delimiter);
 
         if (!isExpectedHeader(header, delimiter)) {
             throw new FileProcessingInvalidHeaderException(ERROR_MESSAGE_FILE_PROCESSING_INVALID_HEADER);
@@ -345,7 +346,7 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         long rowCounter = 0;
         String merchantId = null;
         for (String rawLine : lines.subList(1, lines.size())) {
-            String line = normalizeCsvLine(rawLine);
+            String line = normalizeCsvLine(rawLine, delimiter);
             if (!isLineWithoutData(line)) {
                 String[] columns = splitCsvColumns(line, delimiter);
                 String lineMerchantId = extractMerchantId(columns);
@@ -444,16 +445,17 @@ public class FileProcessingRequestServiceImpl implements FileProcessingRequestSe
         return line == null || line.isBlank() || line.trim().matches("^[;,\\s]*$");
     }
 
-    private String normalizeCsvLine(String rawLine) {
+    private String normalizeCsvLine(String rawLine, String delimiter) {
         if (rawLine == null) {
             return null;
         }
 
         String sanitized = rawLine.replace("\uFEFF", "");
+        char delimiterChar = delimiter.charAt(0);
         int end = sanitized.length();
         while (end > 0) {
             char current = sanitized.charAt(end - 1);
-            if (current == ';' || current == ',' || Character.isWhitespace(current)) {
+            if (current == delimiterChar || Character.isWhitespace(current)) {
                 end--;
             } else {
                 break;
