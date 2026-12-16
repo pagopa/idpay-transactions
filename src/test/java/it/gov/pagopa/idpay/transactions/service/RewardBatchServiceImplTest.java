@@ -233,7 +233,7 @@ class RewardBatchServiceImplTest {
     void evaluationSplitsPaymentStatusUpdateIntoBatchesOfAtMost100Ids() {
         RewardBatch sent = RewardBatch.builder().id("batch").build();
         List<String> transactionIds = IntStream.rangeClosed(1, 205)
-                .mapToObj(i -> "trx-%03d".formatted(i))
+                .mapToObj("trx-%03d"::formatted)
                 .toList();
 
         when(lifecyclePort.findBatchesWithStatus(RewardBatchStatus.SENT, "initiative"))

@@ -3,6 +3,7 @@ package it.gov.pagopa.idpay.transactions.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -11,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
@@ -74,14 +76,17 @@ class RewardBatchIdGeneratorTest {
     }
 
     @Test
-    void shouldGenerateIdsWithNonDecreasingTimestampComponent() throws InterruptedException {
+    void shouldGenerateIdsWithNonDecreasingTimestampComponent() {
         String first = RewardBatchIdGenerator.generate();
-        Thread.sleep(1100);
-        String second = RewardBatchIdGenerator.generate();
-
         long firstTimestamp = Long.parseLong(first.substring(0, 8), 16);
-        long secondTimestamp = Long.parseLong(second.substring(0, 8), 16);
 
-        assertTrue(secondTimestamp >= firstTimestamp);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(3))
+                .pollInterval(Duration.ofMillis(50))
+                .untilAsserted(() -> {
+                    String second = RewardBatchIdGenerator.generate();
+                    long secondTimestamp = Long.parseLong(second.substring(0, 8), 16);
+                    assertTrue(secondTimestamp > firstTimestamp);
+                });
     }
 }
