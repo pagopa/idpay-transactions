@@ -738,7 +738,7 @@ class SqlRewardBatchEvaluationAdapterTest extends PostgresqlMigrationTestSupport
 
     private static Stream<Arguments> revokedBatchStatusSyncCases() {
         return Stream.of(SyncTrxStatus.INVOICED, SyncTrxStatus.REVOKED)
-                .map(syncStatus -> Arguments.of(syncStatus));
+                .map(Arguments::of);
     }
 
     private static BatchAggregateProjection aggregateProjection(RewardBatch batch) {
