@@ -4,6 +4,7 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql.generated;
 
 
+import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RefundExports;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.Reports;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardBatches;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardTransactions;
@@ -24,6 +25,7 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index IDX_REFUND_EXPORTS_INITIATIVE_CREATION = Internal.createIndex(DSL.name("idx_refund_exports_initiative_creation"), RefundExports.REFUND_EXPORTS, new OrderField[] { RefundExports.REFUND_EXPORTS.INITIATIVE_ID, RefundExports.REFUND_EXPORTS.CREATION_DATE.desc() }, false);
     public static final Index IDX_REPORTS_INITIATIVE_TYPE_REQUEST = Internal.createIndex(DSL.name("idx_reports_initiative_type_request"), Reports.REPORTS, new OrderField[] { Reports.REPORTS.INITIATIVE_ID, Reports.REPORTS.REPORT_TYPE, Reports.REPORTS.REQUEST_DATE.desc() }, false);
     public static final Index IDX_REPORTS_MERCHANT_INITIATIVE_TYPE_REQUEST = Internal.createIndex(DSL.name("idx_reports_merchant_initiative_type_request"), Reports.REPORTS, new OrderField[] { Reports.REPORTS.MERCHANT_ID, Reports.REPORTS.INITIATIVE_ID, Reports.REPORTS.REPORT_TYPE, Reports.REPORTS.REQUEST_DATE.desc() }, false);
     public static final Index IDX_REPORTS_OPERATOR_INITIATIVE_TYPE_REQUEST = Internal.createIndex(DSL.name("idx_reports_operator_initiative_type_request"), Reports.REPORTS, new OrderField[] { Reports.REPORTS.INITIATIVE_ID, Reports.REPORTS.REPORT_TYPE, Reports.REPORTS.REQUEST_DATE.desc() }, false);

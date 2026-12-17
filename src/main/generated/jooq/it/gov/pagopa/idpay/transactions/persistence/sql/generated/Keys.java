@@ -4,9 +4,11 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql.generated;
 
 
+import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RefundExports;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.Reports;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardBatches;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardTransactions;
+import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.records.RefundExportsRecord;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.records.ReportsRecord;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.records.RewardBatchesRecord;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.records.RewardTransactionsRecord;
@@ -29,6 +31,7 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<RefundExportsRecord> REFUND_EXPORTS_PKEY = Internal.createUniqueKey(RefundExports.REFUND_EXPORTS, DSL.name("refund_exports_pkey"), new TableField[] { RefundExports.REFUND_EXPORTS.ID }, true);
     public static final UniqueKey<ReportsRecord> REPORTS_PKEY = Internal.createUniqueKey(Reports.REPORTS, DSL.name("reports_pkey"), new TableField[] { Reports.REPORTS.ID }, true);
     public static final UniqueKey<RewardBatchesRecord> REWARD_BATCHES_PKEY = Internal.createUniqueKey(RewardBatches.REWARD_BATCHES, DSL.name("reward_batches_pkey"), new TableField[] { RewardBatches.REWARD_BATCHES.ID }, true);
     public static final UniqueKey<RewardBatchesRecord> UK_REWARD_BATCHES_ID_INITIATIVE = Internal.createUniqueKey(RewardBatches.REWARD_BATCHES, DSL.name("uk_reward_batches_id_initiative"), new TableField[] { RewardBatches.REWARD_BATCHES.ID, RewardBatches.REWARD_BATCHES.INITIATIVE_ID }, true);
