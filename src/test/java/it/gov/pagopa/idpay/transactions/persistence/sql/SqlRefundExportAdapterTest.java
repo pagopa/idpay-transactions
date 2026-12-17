@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.r2dbc.repository.support.R2dbcRepositoryFactory;
 import org.springframework.r2dbc.connection.TransactionAwareConnectionFactoryProxy;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -106,6 +108,59 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
 
         StepVerifier.create(adapter.countByInitiativeId("initiative"))
                 .assertNext(count -> assertEquals(3L, count))
+                .verifyComplete();
+    }
+
+    @Test
+    void ordersByExplicitSortAndFallsBackToIdTieBreakerAcrossPages() {
+        StepVerifier.create(Flux.concat(
+                        adapter.save(export("b", "initiative", "zzz", 5, 1)),
+                        adapter.save(export("c", "initiative", "aaa", 5, 2)),
+                        adapter.save(export("a", "initiative", "mmm", 5, 3))).then())
+                .verifyComplete();
+
+        StepVerifier.create(Flux.concat(
+                                adapter.findByInitiativeId("initiative", PageRequest.of(0, 2)),
+                                adapter.findByInitiativeId("initiative", PageRequest.of(1, 2)))
+                        .map(RefundExport::getId).collectList())
+                .assertNext(ids -> assertEquals(List.of("a", "b", "c"), ids))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findByInitiativeId("initiative",
+                                PageRequest.of(0, 3, Sort.by(Sort.Direction.ASC, "fileName")))
+                        .map(RefundExport::getId).collectList())
+                .assertNext(ids -> assertEquals(List.of("c", "a", "b"), ids))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findByInitiativeId("initiative",
+                                PageRequest.of(0, 3, Sort.by(Sort.Direction.DESC, "progressive")))
+                        .map(RefundExport::getId).collectList())
+                .assertNext(ids -> assertEquals(List.of("a", "c", "b"), ids))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findByInitiativeId("initiative",
+                                PageRequest.of(0, 3, Sort.by("unknownProperty")))
+                        .map(RefundExport::getId).collectList())
+                .assertNext(ids -> assertEquals(List.of("a", "b", "c"), ids))
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsAllRowsOrderedByCreationDateDescForNullOrUnpagedRequests() {
+        StepVerifier.create(Flux.concat(
+                        adapter.save(export("old", "initiative", "old", 1, 0)),
+                        adapter.save(export("new", "initiative", "new", 3, 1)),
+                        adapter.save(export("mid", "initiative", "mid", 2, 2))).then())
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findByInitiativeId("initiative", null)
+                        .map(RefundExport::getId).collectList())
+                .assertNext(ids -> assertEquals(List.of("new", "mid", "old"), ids))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findByInitiativeId("initiative", Pageable.unpaged())
+                        .map(RefundExport::getId).collectList())
+                .assertNext(ids -> assertEquals(List.of("new", "mid", "old"), ids))
                 .verifyComplete();
     }
 
