@@ -4,6 +4,7 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql.generated;
 
 
+import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RefundExports;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.Reports;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardBatches;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardTransactions;
@@ -28,6 +29,11 @@ public class IdpayRimborsi extends SchemaImpl {
      * The reference instance of <code>idpay-rimborsi</code>
      */
     public static final IdpayRimborsi IDPAY_RIMBORSI = new IdpayRimborsi();
+
+    /**
+     * The table <code>idpay-rimborsi.refund_exports</code>.
+     */
+    public final RefundExports REFUND_EXPORTS = RefundExports.REFUND_EXPORTS;
 
     /**
      * The table <code>idpay-rimborsi.reports</code>.
@@ -60,6 +66,7 @@ public class IdpayRimborsi extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            RefundExports.REFUND_EXPORTS,
             Reports.REPORTS,
             RewardBatches.REWARD_BATCHES,
             RewardTransactions.REWARD_TRANSACTIONS

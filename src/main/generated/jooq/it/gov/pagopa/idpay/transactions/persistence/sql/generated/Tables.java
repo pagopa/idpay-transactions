@@ -4,6 +4,7 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql.generated;
 
 
+import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RefundExports;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.Reports;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardBatches;
 import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardTransactions;
@@ -14,6 +15,11 @@ import it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardT
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>idpay-rimborsi.refund_exports</code>.
+     */
+    public static final RefundExports REFUND_EXPORTS = RefundExports.REFUND_EXPORTS;
 
     /**
      * The table <code>idpay-rimborsi.reports</code>.
