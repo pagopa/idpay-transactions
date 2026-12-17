@@ -60,7 +60,8 @@ public class SqlRewardBatchListAdapter implements RewardBatchListPort {
             .filterWhere(REWARD_TRANSACTIONS.REWARD_BATCH_TRX_STATUS.in(
                     RewardBatchTrxStatus.SUSPENDED.name(),
                     RewardBatchTrxStatus.APPROVED.name(),
-                    RewardBatchTrxStatus.REJECTED.name()
+                    RewardBatchTrxStatus.REJECTED.name(),
+                    RewardBatchTrxStatus.REVOKED.name()
             ))
             .cast(Long.class)
             .as("number_of_transactions_elaborated");

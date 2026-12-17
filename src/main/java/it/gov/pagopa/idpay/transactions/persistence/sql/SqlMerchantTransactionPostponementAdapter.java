@@ -12,6 +12,8 @@ import io.r2dbc.spi.ConnectionFactory;
 import it.gov.pagopa.common.web.exception.ClientExceptionNoBody;
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
+import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
+import it.gov.pagopa.idpay.transactions.enums.SyncTrxStatus;
 import it.gov.pagopa.idpay.transactions.model.RewardBatch;
 import it.gov.pagopa.idpay.transactions.model.RewardBatchFactory;
 import it.gov.pagopa.idpay.transactions.model.RewardTransaction;
@@ -19,7 +21,6 @@ import it.gov.pagopa.idpay.transactions.persistence.port.MerchantTransactionPost
 import it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.SQLDialect;
@@ -79,6 +80,7 @@ public class SqlMerchantTransactionPostponementAdapter implements MerchantTransa
                 .then(lockSourceBatch(transactionDslContext, request))
                 .flatMap(source -> lockTransaction(transactionDslContext, request)
                         .flatMap(transaction -> validateSourceBatch(source)
+                                .then(validateTransactionStatus(transaction))
                                 .then(validatePostponeLimit(source, request.initiativeFruitionEndDate()))
                                 .then(lockOrCreateTargetBatch(transactionDslContext, source))
                                 .flatMap(target -> validateTargetBatch(target)
@@ -148,7 +150,6 @@ public class SqlMerchantTransactionPostponementAdapter implements MerchantTransa
                 nextMonth(source.getMonth()).toString(),
                 source.getBusinessName()
         );
-        target.setId(UUID.randomUUID().toString());
 
         return batchAdapter.createOrReadWithinTransaction(target, transactionDslContext)
                 .flatMap(created -> Mono.from(transactionDslContext.selectFrom(REWARD_BATCHES)
@@ -187,6 +188,18 @@ public class SqlMerchantTransactionPostponementAdapter implements MerchantTransa
             ));
         }
         return Mono.just(source);
+    }
+
+    private static Mono<Void> validateTransactionStatus(RewardTransaction transaction) {
+        if (transaction.getRewardBatchTrxStatus() == RewardBatchTrxStatus.REVOKED
+                || SyncTrxStatus.REVOKED.name().equals(transaction.getStatus())) {
+            return Mono.error(new ClientExceptionWithBody(
+                    HttpStatus.BAD_REQUEST,
+                    ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                    REWARD_BATCH_STATUS_MISMATCH
+            ));
+        }
+        return Mono.empty();
     }
 
     private static Mono<RewardBatch> validateTargetBatch(RewardBatch target) {

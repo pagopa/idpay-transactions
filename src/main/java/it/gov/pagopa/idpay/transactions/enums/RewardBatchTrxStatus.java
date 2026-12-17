@@ -8,7 +8,8 @@ public enum RewardBatchTrxStatus {
   CONSULTABLE("Consultabile"),
   SUSPENDED("Da controllare"),
   APPROVED("Approvata"),
-  REJECTED("Esclusa");
+  REJECTED("Esclusa"),
+  REVOKED("Decaduta");
 
   private final String description;
 

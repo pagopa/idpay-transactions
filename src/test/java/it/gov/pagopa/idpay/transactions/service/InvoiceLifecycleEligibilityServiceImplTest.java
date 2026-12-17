@@ -174,6 +174,33 @@ class InvoiceLifecycleEligibilityServiceImplTest {
                 .verifyComplete();
     }
 
+    @ParameterizedTest(name = "{0} is denied when transaction status is REVOKED")
+    @MethodSource("actors")
+    void deniesWhenTransactionStatusIsRevoked(Actor actor) {
+        when(paymentRewardBatchImpactPort.findEligibility(TRANSACTION_ID))
+                .thenReturn(Mono.just(new PaymentBatchEligibility(
+                        TRANSACTION_ID,
+                        "initiative",
+                        MERCHANT_ID,
+                        "reward-batch",
+                        "REVOKED",
+                        RewardBatchStatus.CREATED,
+                        RewardBatchTrxStatus.SUSPENDED
+                )));
+
+        StepVerifier.create(service.evaluate(
+                        TRANSACTION_ID,
+                        InvoiceLifecycleOperation.INVOICED_REVERSAL,
+                        bearer(actor.scope)
+                ))
+                .expectNext(DENIED)
+                .verifyComplete();
+    }
+
+    private static Stream<Arguments> actors() {
+        return Stream.of(Actor.values()).map(Arguments::of);
+    }
+
     private static Stream<Arguments> authoritativeMatrix() {
         return Stream.of(InvoiceLifecycleOperation.values())
                 .flatMap(operation -> Stream.of(Actor.values())

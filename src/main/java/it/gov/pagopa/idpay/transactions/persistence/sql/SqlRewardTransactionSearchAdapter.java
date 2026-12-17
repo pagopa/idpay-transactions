@@ -212,7 +212,8 @@ public class SqlRewardTransactionSearchAdapter implements
                                 .and(REWARD_TRANSACTIONS.STATUS.in(
                                         SyncTrxStatus.REWARDED.name(),
                                         SyncTrxStatus.REFUNDED.name(),
-                                        SyncTrxStatus.INVOICED.name()
+                                        SyncTrxStatus.INVOICED.name(),
+                                        SyncTrxStatus.REVOKED.name()
                                 ))))
                 .map(mapper::fromRecord);
     }
@@ -336,7 +337,8 @@ public class SqlRewardTransactionSearchAdapter implements
                     SyncTrxStatus.CANCELLED.name(),
                     SyncTrxStatus.REWARDED.name(),
                     SyncTrxStatus.REFUNDED.name(),
-                    SyncTrxStatus.INVOICED.name()
+                    SyncTrxStatus.INVOICED.name(),
+                    SyncTrxStatus.REVOKED.name()
             ));
         }
         if (filters.getRewardBatchId() != null) {
@@ -447,6 +449,26 @@ public class SqlRewardTransactionSearchAdapter implements
                         .orderBy(REWARD_TRANSACTIONS.TRANSACTION_ID.asc())
                         .limit(limit)
                         .offset(offset))
+                .map(row -> row.get(REWARD_TRANSACTIONS.TRANSACTION_ID));
+    }
+
+    @Override
+    public Flux<String> findBatchNonRevokedTransactionIds(
+            String rewardBatchId, String initiativeId, int limit, String lastTransactionId) {
+        Condition condition = REWARD_TRANSACTIONS.REWARD_BATCH_ID.eq(rewardBatchId)
+                .and(REWARD_TRANSACTIONS.INITIATIVE_ID.eq(initiativeId))
+                .and(REWARD_TRANSACTIONS.STATUS.isDistinctFrom(SyncTrxStatus.REVOKED.name()))
+                .and(REWARD_TRANSACTIONS.REWARD_BATCH_TRX_STATUS
+                        .isDistinctFrom(RewardBatchTrxStatus.REVOKED.name()));
+        if (lastTransactionId != null) {
+            condition = condition.and(REWARD_TRANSACTIONS.TRANSACTION_ID.gt(lastTransactionId));
+        }
+
+        return Flux.from(dslContext.select(REWARD_TRANSACTIONS.TRANSACTION_ID)
+                        .from(REWARD_TRANSACTIONS)
+                        .where(condition)
+                        .orderBy(REWARD_TRANSACTIONS.TRANSACTION_ID.asc())
+                        .limit(limit))
                 .map(row -> row.get(REWARD_TRANSACTIONS.TRANSACTION_ID));
     }
 }

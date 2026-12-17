@@ -10,6 +10,7 @@ import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.dto.ReasonDTO;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
+import it.gov.pagopa.idpay.transactions.enums.SyncTrxStatus;
 import it.gov.pagopa.idpay.transactions.model.ChecksError;
 import it.gov.pagopa.idpay.transactions.model.RewardBatch;
 import it.gov.pagopa.idpay.transactions.model.RewardTransaction;
@@ -184,9 +185,12 @@ public class SqlRewardBatchEvaluationAdapter implements RewardBatchTransactionDe
                                         .from(sampledTransactions)
                                         .where(sampledTransactions.REWARD_BATCH_ID.eq(rewardBatchId)
                                                 .and(sampledTransactions.INITIATIVE_ID.eq(initiativeId))
+                                                .and(sampledTransactions.STATUS
+                                                        .isDistinctFrom(SyncTrxStatus.REVOKED.name()))
                                                 .and(sampledTransactions.REWARD_BATCH_TRX_STATUS.isNull()
-                                                        .or(sampledTransactions.REWARD_BATCH_TRX_STATUS.ne(
-                                                                RewardBatchTrxStatus.SUSPENDED.name()
+                                                        .or(sampledTransactions.REWARD_BATCH_TRX_STATUS.notIn(
+                                                                RewardBatchTrxStatus.SUSPENDED.name(),
+                                                                RewardBatchTrxStatus.REVOKED.name()
                                                         ))))
                                         .orderBy(
                                                 sampledTransactions.SAMPLING_KEY.asc(),
@@ -234,6 +238,15 @@ public class SqlRewardBatchEvaluationAdapter implements RewardBatchTransactionDe
             RewardTransactionsRecord current
     ) {
         RewardTransaction oldTransaction = transactionMapper.fromRecord(current);
+        if (oldTransaction.getRewardBatchTrxStatus() == RewardBatchTrxStatus.REVOKED
+                || SyncTrxStatus.REVOKED.name().equals(oldTransaction.getStatus())) {
+            return Mono.error(new ClientExceptionWithBody(
+                    HttpStatus.BAD_REQUEST,
+                    ExceptionConstants.ExceptionCode.TRANSACTION_STATUS_NOT_ALLOWED,
+                    ExceptionConstants.ExceptionMessage.TRANSACTION_STATUS_REVOKED_NOT_ALLOWED
+            ));
+        }
+
         boolean statusChanged = oldTransaction.getRewardBatchTrxStatus() != mutation.newStatus();
         boolean exclusionOrReport = mutation.newStatus() == RewardBatchTrxStatus.REJECTED
                 || mutation.newStatus() == RewardBatchTrxStatus.SUSPENDED;

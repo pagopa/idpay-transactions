@@ -1,5 +1,6 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql;
 
+import it.gov.pagopa.idpay.transactions.dto.InvoiceData;
 import it.gov.pagopa.idpay.transactions.dto.TrxFiltersDTO;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
 import it.gov.pagopa.idpay.transactions.enums.SyncTrxStatus;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -174,6 +177,72 @@ class SqlRewardTransactionSearchAdapterTest extends PostgresqlMigrationTestSuppo
                         PageRequest.of(0, 10)
                 ))
                 .assertNext(transaction -> assertEquals("merchant-approved", transaction.getId()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldIncludeRevokedMerchantTransactionsInDefaultSearchAndCount() {
+        RewardTransaction revoked = transaction(
+                "merchant-revoked", SyncTrxStatus.REVOKED, RewardBatchTrxStatus.REVOKED, 1);
+        RewardTransaction invoiced = transaction(
+                "merchant-invoiced", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE, 2);
+        RewardTransaction authorized = transaction(
+                "merchant-authorized", SyncTrxStatus.AUTHORIZED, RewardBatchTrxStatus.CONSULTABLE, 3);
+        TrxFiltersDTO filters = TrxFiltersDTO.builder()
+                .merchantId(MERCHANT_ID)
+                .initiativeId(INITIATIVE_ID)
+                .build();
+
+        StepVerifier.create(seed(revoked, invoiced, authorized)
+                        .thenMany(adapter.findMerchantTransactions(
+                                filters, null, false, PageRequest.of(0, 1)
+                        )))
+                .assertNext(transaction -> assertEquals("merchant-invoiced", transaction.getId()))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findMerchantTransactions(
+                        filters, null, false, PageRequest.of(1, 1)
+                ))
+                .assertNext(transaction -> {
+                    assertEquals("merchant-revoked", transaction.getId());
+                    assertEquals(SyncTrxStatus.REVOKED.name(), transaction.getStatus());
+                    assertEquals(RewardBatchTrxStatus.REVOKED, transaction.getRewardBatchTrxStatus());
+                })
+                .verifyComplete();
+
+        StepVerifier.create(adapter.countMerchantTransactions(filters, null, false))
+                .expectNext(2L)
+                .verifyComplete();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "REVOKED, merchant-revoked",
+            "INVOICED, merchant-invoiced"
+    })
+    void shouldSearchAndCountMerchantTransactionsWithExplicitStatus(String status, String expectedId) {
+        RewardTransaction revoked = transaction(
+                "merchant-revoked", SyncTrxStatus.REVOKED, RewardBatchTrxStatus.REVOKED, 1);
+        RewardTransaction invoiced = transaction(
+                "merchant-invoiced", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE, 2);
+        TrxFiltersDTO filters = TrxFiltersDTO.builder()
+                .merchantId(MERCHANT_ID)
+                .initiativeId(INITIATIVE_ID)
+                .status(status)
+                .build();
+
+        StepVerifier.create(seed(revoked, invoiced)
+                        .thenMany(adapter.findMerchantTransactions(
+                                filters, null, false, PageRequest.of(0, 10)
+                        )))
+                .assertNext(transaction -> {
+                    assertEquals(expectedId, transaction.getId());
+                    assertEquals(status, transaction.getStatus());
+                })
+                .verifyComplete();
+
+        StepVerifier.create(adapter.countMerchantTransactions(filters, null, false))
+                .expectNext(1L)
                 .verifyComplete();
     }
 
@@ -460,26 +529,72 @@ class SqlRewardTransactionSearchAdapterTest extends PostgresqlMigrationTestSuppo
     }
 
     @Test
-    void shouldOnlyFindInvoiceEligibleTransactionsForTheMerchant() {
-        RewardTransaction eligible = transaction(
-                "invoice-eligible",
+    void shouldFindRevokedAndPreviouslyEligibleInvoiceTransactionsOnlyForMatchingMerchantAndId() {
+        RewardTransaction rewarded = transaction(
+                "invoice-rewarded",
                 SyncTrxStatus.REWARDED,
                 RewardBatchTrxStatus.CONSULTABLE,
                 1
         );
-        RewardTransaction ineligible = transaction(
-                "invoice-ineligible",
-                SyncTrxStatus.CANCELLED,
+        RewardTransaction refunded = transaction(
+                "invoice-refunded",
+                SyncTrxStatus.REFUNDED,
                 RewardBatchTrxStatus.CONSULTABLE,
                 2
         );
+        RewardTransaction invoiced = transaction(
+                "invoice-invoiced",
+                SyncTrxStatus.INVOICED,
+                RewardBatchTrxStatus.CONSULTABLE,
+                3
+        );
+        RewardTransaction revoked = transaction(
+                "invoice-revoked",
+                SyncTrxStatus.REVOKED,
+                RewardBatchTrxStatus.REVOKED,
+                4
+        );
+        InvoiceData invoiceData = InvoiceData.builder()
+                .filename("revoked-invoice.pdf")
+                .docNumber("REVOKED-DOC-123")
+                .build();
+        revoked.setInvoiceData(invoiceData);
+        RewardTransaction unsupported = transaction(
+                "invoice-unsupported",
+                SyncTrxStatus.CANCELLED,
+                RewardBatchTrxStatus.REVOKED,
+                5
+        );
 
-        StepVerifier.create(seed(eligible, ineligible)
-                        .then(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-eligible")))
-                .assertNext(transaction -> assertEquals("invoice-eligible", transaction.getId()))
+        StepVerifier.create(seed(rewarded, refunded, invoiced, revoked, unsupported)
+                        .then(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-revoked")))
+                .assertNext(transaction -> {
+                    assertEquals("invoice-revoked", transaction.getId());
+                    assertEquals(SyncTrxStatus.REVOKED.name(), transaction.getStatus());
+                    assertEquals(RewardBatchTrxStatus.REVOKED, transaction.getRewardBatchTrxStatus());
+                    assertEquals(invoiceData, transaction.getInvoiceData());
+                })
                 .verifyComplete();
 
-        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-ineligible"))
+        StepVerifier.create(adapter.findInvoiceTransaction("other-merchant", "invoice-revoked"))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "different-transaction-id"))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-rewarded"))
+                .assertNext(transaction -> assertEquals(SyncTrxStatus.REWARDED.name(), transaction.getStatus()))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-refunded"))
+                .assertNext(transaction -> assertEquals(SyncTrxStatus.REFUNDED.name(), transaction.getStatus()))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-invoiced"))
+                .assertNext(transaction -> assertEquals(SyncTrxStatus.INVOICED.name(), transaction.getStatus()))
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findInvoiceTransaction(MERCHANT_ID, "invoice-unsupported"))
                 .verifyComplete();
     }
 
@@ -704,14 +819,97 @@ class SqlRewardTransactionSearchAdapterTest extends PostgresqlMigrationTestSuppo
         otherInitiativeTrx.setRewardBatchId("other-initiative-batch");
         otherInitiativeTrx.setInitiatives(List.of("other-initiative"));
 
+        RewardTransaction revokedTrx = transaction(
+                "batch-trx-revoked",
+                SyncTrxStatus.REVOKED,
+                RewardBatchTrxStatus.CONSULTABLE,
+                5
+        );
+        revokedTrx.setRewardBatchId(BATCH_ID);
+
         StepVerifier.create(createBatch()
                         .then(createBatch("other-batch", "2026-08"))
                         .then(createCustomBatch("other-initiative-batch", "other-initiative", MERCHANT_ID, "2026-08"))
-                        .then(seed(trx1, trx2, otherBatchTrx, otherInitiativeTrx))
+                        .then(seed(trx1, trx2, otherBatchTrx, otherInitiativeTrx, revokedTrx))
                         .thenMany(adapter.findBatchTransactionIds(BATCH_ID, INITIATIVE_ID, 10, 0)))
-                .expectNextMatches(id -> List.of("batch-trx-1", "batch-trx-2").contains(id))
-                .expectNextMatches(id -> List.of("batch-trx-1", "batch-trx-2").contains(id))
+                .expectNextCount(3)
                 .verifyComplete();
+
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 10, null))
+                .expectNext("batch-trx-1", "batch-trx-2")
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldPageNonRevokedIdsInExclusiveTextOrder() {
+        StepVerifier.create(createBatch()
+                        .then(seed(batchTransaction("trx-2", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-10", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-1", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE)))
+                        .thenMany(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, null)))
+                .expectNext("trx-1", "trx-10")
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, "trx-10"))
+                .expectNext("trx-2")
+                .verifyComplete();
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, "trx-2"))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldSkipRevokedRangeAndPreserveNullStatuses() {
+        RewardTransaction nullStatus = batchTransaction("trx-4", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE);
+        nullStatus.setStatus(null);
+        RewardTransaction bothNull = batchTransaction("trx-6", SyncTrxStatus.INVOICED, null);
+        bothNull.setStatus(null);
+
+        StepVerifier.create(createBatch()
+                        .then(seed(
+                                batchTransaction("trx-1", SyncTrxStatus.REVOKED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-2", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.REVOKED),
+                                batchTransaction("trx-3", SyncTrxStatus.REVOKED, RewardBatchTrxStatus.REVOKED),
+                                nullStatus,
+                                batchTransaction("trx-5", SyncTrxStatus.INVOICED, null),
+                                bothNull))
+                        .thenMany(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 1, null)))
+                .expectNext("trx-4")
+                .verifyComplete();
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 10, "trx-4"))
+                .expectNext("trx-5", "trx-6")
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldNotSkipNextIdWhenPreviouslyReadTransactionIsRevoked() {
+        StepVerifier.create(createBatch()
+                        .then(seed(
+                                batchTransaction("trx-1", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-2", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE),
+                                batchTransaction("trx-3", SyncTrxStatus.INVOICED, RewardBatchTrxStatus.CONSULTABLE)))
+                        .thenMany(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, null)))
+                .expectNext("trx-1", "trx-2")
+                .verifyComplete();
+
+        StepVerifier.create(databaseClient().sql("""
+                        UPDATE reward_transactions
+                        SET status = 'REVOKED', reward_batch_trx_status = 'REVOKED'
+                        WHERE transaction_id = 'trx-2'
+                        """)
+                        .fetch().rowsUpdated())
+                .expectNext(1L)
+                .verifyComplete();
+
+        StepVerifier.create(adapter.findBatchNonRevokedTransactionIds(BATCH_ID, INITIATIVE_ID, 2, "trx-2"))
+                .expectNext("trx-3")
+                .verifyComplete();
+    }
+
+    private static RewardTransaction batchTransaction(
+            String id, SyncTrxStatus status, RewardBatchTrxStatus batchStatus) {
+        RewardTransaction transaction = transaction(id, status, batchStatus, 0);
+        transaction.setRewardBatchId(BATCH_ID);
+        return transaction;
     }
 
     private Mono<Void> createCustomBatch(String batchId, String initiativeId, String merchantId, String month) {
