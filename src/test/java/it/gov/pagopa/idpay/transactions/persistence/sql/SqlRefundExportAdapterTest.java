@@ -9,6 +9,7 @@ import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import it.gov.pagopa.idpay.transactions.model.RefundExport;
 import it.gov.pagopa.idpay.transactions.support.PostgresqlMigrationTestSupport;
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.util.List;
 import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
@@ -27,6 +28,8 @@ import reactor.test.StepVerifier;
 
 @Testcontainers(disabledWithoutDocker = true)
 class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
+
+    private static final LocalDateTime FIRST_DOWNLOAD_DATE = LocalDateTime.of(2026, Month.DECEMBER, 16, 9, 0);
 
     private static SqlRefundExportAdapter adapter;
 
@@ -74,12 +77,12 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
                 .verifyComplete();
 
         export.setStatus(RefundExportStatus.DOWNLOADED);
-        export.setFirstDownloadDate(LocalDateTime.of(2026, 12, 16, 9, 0));
+        export.setFirstDownloadDate(FIRST_DOWNLOAD_DATE);
         StepVerifier.create(adapter.save(export)
                         .flatMap(updated -> adapter.findByIdAndInitiativeId(updated.getId(), "initiative")))
                 .assertNext(loaded -> {
                     assertEquals(RefundExportStatus.DOWNLOADED, loaded.getStatus());
-                    assertEquals(LocalDateTime.of(2026, 12, 16, 9, 0), loaded.getFirstDownloadDate());
+                    assertEquals(FIRST_DOWNLOAD_DATE, loaded.getFirstDownloadDate());
                 })
                 .verifyComplete();
 
@@ -169,7 +172,7 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
                 .id(id)
                 .status(RefundExportStatus.NOT_DOWNLOADED)
                 .fileName(fileName)
-                .creationDate(LocalDateTime.of(2026, 12, day, 15, 34))
+                .creationDate(LocalDateTime.of(2026, Month.DECEMBER, day, 15, 34))
                 .numberOfBatches(223L)
                 .refundAmountCents(225078900L)
                 .initiativeId(initiativeId)
