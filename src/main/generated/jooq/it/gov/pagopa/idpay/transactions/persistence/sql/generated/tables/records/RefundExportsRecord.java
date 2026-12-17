@@ -93,16 +93,14 @@ public class RefundExportsRecord extends UpdatableRecordImpl<RefundExportsRecord
     }
 
     /**
-     * Setter for
-     * <code>idpay-rimborsi.refund_exports.number_of_batches</code>.
+     * Setter for <code>idpay-rimborsi.refund_exports.number_of_batches</code>.
      */
     public void setNumberOfBatches(Long value) {
         set(5, value);
     }
 
     /**
-     * Getter for
-     * <code>idpay-rimborsi.refund_exports.number_of_batches</code>.
+     * Getter for <code>idpay-rimborsi.refund_exports.number_of_batches</code>.
      */
     public Long getNumberOfBatches() {
         return (Long) get(5);

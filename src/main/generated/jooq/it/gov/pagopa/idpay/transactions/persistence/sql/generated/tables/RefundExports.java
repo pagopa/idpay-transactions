@@ -14,16 +14,13 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
-import org.jooq.ForeignKey;
 import org.jooq.Index;
-import org.jooq.InverseForeignKey;
 import org.jooq.Name;
-import org.jooq.Path;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
-import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
 import org.jooq.Select;
@@ -33,6 +30,7 @@ import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
+import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -141,39 +139,6 @@ public class RefundExports extends TableImpl<RefundExportsRecord> {
         this(DSL.name("refund_exports"), null);
     }
 
-    public <O extends Record> RefundExports(Table<O> path, ForeignKey<O, RefundExportsRecord> childPath, InverseForeignKey<O, RefundExportsRecord> parentPath) {
-        super(path, childPath, parentPath, REFUND_EXPORTS);
-    }
-
-    /**
-     * A subtype implementing {@link Path} for simplified path-based joins.
-     */
-    public static class RefundExportsPath extends RefundExports implements Path<RefundExportsRecord> {
-
-        private static final long serialVersionUID = 1L;
-        public <O extends Record> RefundExportsPath(Table<O> path, ForeignKey<O, RefundExportsRecord> childPath, InverseForeignKey<O, RefundExportsRecord> parentPath) {
-            super(path, childPath, parentPath);
-        }
-        private RefundExportsPath(Name alias, Table<RefundExportsRecord> aliased) {
-            super(alias, aliased);
-        }
-
-        @Override
-        public RefundExportsPath as(String alias) {
-            return new RefundExportsPath(DSL.name(alias), this);
-        }
-
-        @Override
-        public RefundExportsPath as(Name alias) {
-            return new RefundExportsPath(alias, this);
-        }
-
-        @Override
-        public RefundExportsPath as(Table<?> alias) {
-            return new RefundExportsPath(alias.getQualifiedName(), this);
-        }
-    }
-
     @Override
     public Schema getSchema() {
         return aliased() ? null : IdpayRimborsi.IDPAY_RIMBORSI;
@@ -187,6 +152,16 @@ public class RefundExports extends TableImpl<RefundExportsRecord> {
     @Override
     public UniqueKey<RefundExportsRecord> getPrimaryKey() {
         return Keys.REFUND_EXPORTS_PKEY;
+    }
+
+    @Override
+    public List<Check<RefundExportsRecord>> getChecks() {
+        return Arrays.asList(
+            Internal.createCheck(this, DSL.name("ck_refund_exports_number_of_batches_non_negative"), "((number_of_batches >= 0))", true),
+            Internal.createCheck(this, DSL.name("ck_refund_exports_operator_level"), "(((operator_level IS NULL) OR (operator_level = ANY (ARRAY['L1'::text, 'L2'::text, 'L3'::text]))))", true),
+            Internal.createCheck(this, DSL.name("ck_refund_exports_progressive_non_negative"), "((progressive >= 0))", true),
+            Internal.createCheck(this, DSL.name("ck_refund_exports_status"), "((status = ANY (ARRAY['NOT_DOWNLOADED'::text, 'DOWNLOADED'::text])))", true)
+        );
     }
 
     @Override
