@@ -1,5 +1,6 @@
 package it.gov.pagopa.idpay.transactions.controller;
 
+import it.gov.pagopa.idpay.transactions.dto.DownloadRefundExportResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.RefundExportListDTO;
 import it.gov.pagopa.idpay.transactions.dto.mapper.RefundExportMapper;
 import it.gov.pagopa.idpay.transactions.service.RefundExportService;
@@ -28,4 +29,13 @@ public class RefundExportControllerImpl implements RefundExportController {
         return refundExportService.getRefundExports(initiativeId, pageable)
                 .map(refundExportMapper::toListDTO);
     }
+
+    @Override
+    public Mono<DownloadRefundExportResponseDTO> downloadRefundExport(String initiativeId, String exportId, String organizationRole) {
+        log.info("[DOWNLOAD_REFUND_EXPORT] Request received for export {} of initiative {}",
+                Utilities.sanitizeString(exportId), Utilities.sanitizeString(initiativeId));
+
+        return refundExportService.downloadRefundExport(initiativeId, exportId, organizationRole);
+    }
+
 }
