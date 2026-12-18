@@ -1,5 +1,7 @@
 package it.gov.pagopa.idpay.transactions.service;
 
+import static it.gov.pagopa.common.utils.CommonConstants.ZONEID;
+
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.dto.DownloadRefundExportResponseDTO;
 import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
@@ -92,7 +94,7 @@ public class RefundExportServiceImpl implements RefundExportService {
             return Mono.just(refundExport);
         }
         return refundExportPersistencePort.registerFirstDownload(
-                refundExport.getId(), refundExport.getInitiativeId(), operatorLevel, LocalDateTime.now());
+                refundExport.getId(), refundExport.getInitiativeId(), operatorLevel, LocalDateTime.now(ZONEID));
     }
 
     private static RewardBatchAssignee resolveOperatorLevel(String organizationRole) {
