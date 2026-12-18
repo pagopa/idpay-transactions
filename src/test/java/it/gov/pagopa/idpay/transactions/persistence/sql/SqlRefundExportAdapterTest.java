@@ -1,11 +1,15 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
+import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
 import it.gov.pagopa.idpay.transactions.model.RefundExport;
 import it.gov.pagopa.idpay.transactions.support.PostgresqlMigrationTestSupport;
 import java.time.LocalDateTime;
@@ -43,7 +47,8 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
                 new R2dbcRepositoryFactory(r2dbcEntityTemplate()).getRepository(RefundExportSqlRepository.class),
                 r2dbcEntityTemplate(),
                 DSL.using(new TransactionAwareConnectionFactoryProxy(connectionFactory()), SQLDialect.POSTGRES),
-                new RefundExportSqlMapper()
+                new RefundExportSqlMapper(),
+                connectionFactory()
         );
     }
 
@@ -232,6 +237,78 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
                 Map.of(RewardBatchAssignee.L1, date1, RewardBatchAssignee.L2, date2, RewardBatchAssignee.L3, date3)
                         .get(persisted.getOperatorLevel()),
                 persisted.getFirstDownloadDate());
+    }
+
+    @Test
+    void nextDischargeNumberIncrementsMonotonically() {
+        Integer first = adapter.nextDischargeNumber().block();
+        Integer second = adapter.nextDischargeNumber().block();
+        assertNotNull(first);
+        assertNotNull(second);
+        assertTrue(first >= 1);
+        assertEquals(first + 1, second);
+    }
+
+    @Test
+    void completeExportTransitionsApprovedBatchesAtomicallyAndIsIdempotent() {
+        insertRewardBatch("b-1", "initiative", "m-1", "2026-11", RewardBatchStatus.APPROVED);
+        insertRewardBatch("b-2", "initiative", "m-2", "2026-11", RewardBatchStatus.APPROVED);
+
+        RefundExport toSave = export(null, "initiative", "E56_20261217_0000010.txt", 17, 10);
+
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(toSave, List.of("b-1", "b-2")))
+                .assertNext(saved -> {
+                    assertNotNull(saved.getId());
+                    assertEquals(10, saved.getProgressive());
+                    assertEquals(RefundExportStatus.NOT_DOWNLOADED, saved.getStatus());
+                })
+                .verifyComplete();
+
+        assertEquals(RewardBatchStatus.PENDING_REFUND.name(), batchStatus("b-1"));
+        assertEquals(RewardBatchStatus.PENDING_REFUND.name(), batchStatus("b-2"));
+
+        // Idempotent retry with same initiativeId + progressive returns existing record
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(toSave, List.of("b-1", "b-2")))
+                .assertNext(existing -> assertEquals(10, existing.getProgressive()))
+                .verifyComplete();
+    }
+
+    @Test
+    void completeExportRollsBackWhenAnyBatchIsNotApproved() {
+        insertRewardBatch("b-ok", "initiative", "m-1", "2026-12", RewardBatchStatus.APPROVED);
+        insertRewardBatch("b-sent", "initiative", "m-2", "2026-12", RewardBatchStatus.SENT);
+
+        RefundExport toSave = export(null, "initiative", "E56_20261217_0000011.txt", 17, 11);
+
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(toSave, List.of("b-ok", "b-sent")))
+                .expectErrorSatisfies(error -> assertInstanceOf(ClientExceptionWithBody.class, error))
+                .verify();
+
+        assertEquals(RewardBatchStatus.APPROVED.name(), batchStatus("b-ok"));
+        assertEquals(0L, adapter.countByInitiativeId("initiative").block());
+    }
+
+    private void insertRewardBatch(String id, String initiativeId, String merchantId, String month, RewardBatchStatus status) {
+        databaseClient().sql("""
+                INSERT INTO reward_batches (id, initiative_id, merchant_id, month, pos_type, status, name, assignee_level)
+                VALUES (:id, :initiativeId, :merchantId, :month, 'PHYSICAL', :status, 'Batch', 'L3')
+                """)
+                .bind("id", id)
+                .bind("initiativeId", initiativeId)
+                .bind("merchantId", merchantId)
+                .bind("month", month)
+                .bind("status", status.name())
+                .fetch()
+                .rowsUpdated()
+                .block();
+    }
+
+    private String batchStatus(String id) {
+        return databaseClient().sql("SELECT status FROM reward_batches WHERE id = :id")
+                .bind("id", id)
+                .map(row -> row.get("status", String.class))
+                .one()
+                .block();
     }
 
     private static RefundExport export(String id, String initiativeId, String fileName, int day, int progressive) {

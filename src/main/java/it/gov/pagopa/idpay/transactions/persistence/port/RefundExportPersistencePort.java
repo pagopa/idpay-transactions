@@ -2,6 +2,7 @@ package it.gov.pagopa.idpay.transactions.persistence.port;
 
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import it.gov.pagopa.idpay.transactions.model.RefundExport;
+import java.util.List;
 import java.time.LocalDateTime;
 import org.springframework.data.domain.Pageable;
 import reactor.core.publisher.Flux;
@@ -24,4 +25,8 @@ public interface RefundExportPersistencePort {
     Flux<RefundExport> findByInitiativeId(String initiativeId, Pageable pageable);
 
     Mono<Long> countByInitiativeId(String initiativeId);
+
+    Mono<Integer> nextDischargeNumber();
+
+    Mono<RefundExport> completeExportAndTransitionBatches(RefundExport refundExport, List<String> batchIds);
 }
