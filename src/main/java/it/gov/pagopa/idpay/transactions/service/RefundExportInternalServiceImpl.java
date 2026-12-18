@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -150,7 +151,9 @@ public class RefundExportInternalServiceImpl implements RefundExportInternalServ
                         ));
                     }
 
+                    String exportId = UUID.randomUUID().toString();
                     return new RefundExportChunkDTO(
+                            exportId,
                             numeroScarico,
                             (long) expectedCount,
                             totalAmountCents,
