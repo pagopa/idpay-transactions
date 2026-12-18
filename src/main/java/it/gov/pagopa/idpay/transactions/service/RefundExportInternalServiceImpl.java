@@ -178,7 +178,11 @@ public class RefundExportInternalServiceImpl implements RefundExportInternalServ
             ));
         }
 
+        String exportId = (request.exportId() != null && !request.exportId().isBlank())
+                ? request.exportId().trim()
+                : null;
         RefundExport refundExport = RefundExport.builder()
+                .id(exportId)
                 .status(RefundExportStatus.NOT_DOWNLOADED)
                 .fileName(request.fileName().trim())
                 .creationDate(LocalDateTime.now(ZoneOffset.UTC))
