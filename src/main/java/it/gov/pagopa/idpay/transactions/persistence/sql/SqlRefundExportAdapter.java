@@ -6,17 +6,16 @@ import static org.jooq.impl.DSL.count;
 import static org.jooq.impl.DSL.currentLocalDateTime;
 import static org.jooq.impl.DSL.field;
 
-import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
-import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import io.r2dbc.spi.ConnectionFactory;
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
+import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
 import it.gov.pagopa.idpay.transactions.model.RefundExport;
 import it.gov.pagopa.idpay.transactions.persistence.port.RefundExportPersistencePort;
 import it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode;
 import java.time.LocalDateTime;
-import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -175,7 +174,7 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                             : refundExport.getId();
                     LocalDateTime creationDate = refundExport.getCreationDate() != null
                             ? refundExport.getCreationDate()
-                            : LocalDateTime.now();
+                            : LocalDateTime.now(ZoneOffset.UTC);
                     RefundExportStatus status = refundExport.getStatus() != null
                             ? refundExport.getStatus()
                             : RefundExportStatus.NOT_DOWNLOADED;

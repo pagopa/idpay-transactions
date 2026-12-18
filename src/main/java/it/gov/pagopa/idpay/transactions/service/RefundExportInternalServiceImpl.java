@@ -18,6 +18,7 @@ import it.gov.pagopa.idpay.transactions.persistence.port.RewardBatchLifecyclePor
 import it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode;
 import it.gov.pagopa.idpay.transactions.utils.Utilities;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -180,7 +181,7 @@ public class RefundExportInternalServiceImpl implements RefundExportInternalServ
         RefundExport refundExport = RefundExport.builder()
                 .status(RefundExportStatus.NOT_DOWNLOADED)
                 .fileName(request.fileName().trim())
-                .creationDate(LocalDateTime.now())
+                .creationDate(LocalDateTime.now(ZoneOffset.UTC))
                 .firstDownloadDate(null)
                 .numberOfBatches(request.numberOfBatches())
                 .refundAmountCents(request.refundAmountCents())

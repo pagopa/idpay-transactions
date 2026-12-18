@@ -18,6 +18,7 @@ import it.gov.pagopa.idpay.transactions.dto.refundexport.RefundExportChunkDTO;
 import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
 import it.gov.pagopa.idpay.transactions.service.RefundExportInternalService;
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,7 +99,7 @@ class RefundExportInternalControllerImplTest {
                 "E56_20261217_0000001.txt",
                 1L,
                 15000L,
-                LocalDateTime.of(2026, 12, 17, 10, 0)
+                LocalDateTime.of(2026, Month.DECEMBER, 17, 10, 0)
         );
         when(refundExportInternalService.complete(eq(INITIATIVE_ID), any())).thenReturn(Mono.just(response));
 

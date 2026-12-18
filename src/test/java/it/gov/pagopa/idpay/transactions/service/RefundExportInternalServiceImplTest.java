@@ -22,6 +22,7 @@ import it.gov.pagopa.idpay.transactions.model.RewardBatch;
 import it.gov.pagopa.idpay.transactions.persistence.port.RefundExportPersistencePort;
 import it.gov.pagopa.idpay.transactions.persistence.port.RewardBatchLifecyclePort;
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -160,7 +161,7 @@ class RefundExportInternalServiceImplTest {
 
     @Test
     void completePersistsExportAndTransitionsBatches() {
-        LocalDateTime now = LocalDateTime.of(2026, 12, 17, 10, 0);
+        LocalDateTime now = LocalDateTime.of(2026, Month.DECEMBER, 17, 10, 0);
         RefundExport saved = RefundExport.builder()
                 .id("exp-1")
                 .status(RefundExportStatus.NOT_DOWNLOADED)
