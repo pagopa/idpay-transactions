@@ -12,6 +12,17 @@ public record CompleteRefundExportRequest(
         String blobPath,
         @NotNull @Min(1) @Max(900) Long numberOfBatches,
         @NotNull @Min(1) Long refundAmountCents,
-        @NotEmpty @Size(max = 900) List<@NotBlank String> batchIds
+        @NotEmpty @Size(max = 900) List<@NotBlank String> batchIds,
+        String exportId
 ) {
+    public CompleteRefundExportRequest(
+            Integer numeroScarico,
+            String fileName,
+            String blobPath,
+            Long numberOfBatches,
+            Long refundAmountCents,
+            List<String> batchIds
+    ) {
+        this(numeroScarico, fileName, blobPath, numberOfBatches, refundAmountCents, batchIds, null);
+    }
 }
