@@ -71,12 +71,12 @@ class RefundExportInternalControllerImplTest {
                 .jsonPath("$.chunks[0].numeroScarico").isEqualTo(1)
                 .jsonPath("$.chunks[0].batchIds[0]").isEqualTo("batch-1");
 
-        verify(refundExportInternalService).prepare(eq(INITIATIVE_ID), eq(new PrepareRefundExportsRequest(900)));
+        verify(refundExportInternalService).prepare(INITIATIVE_ID, new PrepareRefundExportsRequest(900));
     }
 
     @Test
     void prepareRefundExportsAllowsEmptyBody() {
-        when(refundExportInternalService.prepare(eq(INITIATIVE_ID), eq(null)))
+        when(refundExportInternalService.prepare(INITIATIVE_ID, null))
                 .thenReturn(Mono.just(new PrepareRefundExportsResponse(List.of(), List.of())));
 
         webClient.mutateWith(csrf()).mutateWith(mockUser())
