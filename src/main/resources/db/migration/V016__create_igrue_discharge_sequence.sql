@@ -1,0 +1,7 @@
+CREATE SEQUENCE IF NOT EXISTS seq_igrue_numero_scarico
+    START WITH 1
+    INCREMENT BY 1
+    MINVALUE 1
+    MAXVALUE 9999999
+    NO CYCLE;
+

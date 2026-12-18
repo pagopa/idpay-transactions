@@ -1,10 +1,19 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql;
 
 import static it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RefundExports.REFUND_EXPORTS;
+import static it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardBatches.REWARD_BATCHES;
 import static org.jooq.impl.DSL.count;
+import static org.jooq.impl.DSL.currentLocalDateTime;
+import static org.jooq.impl.DSL.field;
 
+import io.r2dbc.spi.ConnectionFactory;
+import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
+import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
+import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
 import it.gov.pagopa.idpay.transactions.model.RefundExport;
 import it.gov.pagopa.idpay.transactions.persistence.port.RefundExportPersistencePort;
+import it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,14 +21,20 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Record1;
+import org.jooq.SQLDialect;
 import org.jooq.SortField;
+import org.jooq.impl.DSL;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import org.springframework.http.HttpStatus;
+import org.springframework.r2dbc.connection.ConnectionFactoryUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.util.retry.Retry;
 
 @Component
 @RequiredArgsConstructor
@@ -43,6 +58,7 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
     private final R2dbcEntityTemplate r2dbcEntityTemplate;
     private final DSLContext dslContext;
     private final RefundExportSqlMapper mapper;
+    private final ConnectionFactory connectionFactory;
 
     @Override
     public Mono<RefundExport> save(RefundExport refundExport) {
@@ -84,6 +100,87 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                         .from(REFUND_EXPORTS)
                         .where(REFUND_EXPORTS.INITIATIVE_ID.eq(initiativeId)))
                 .map(result -> result.value1().longValue());
+    }
+
+    @Override
+    public Mono<Integer> nextDischargeNumber() {
+        return Mono.from(dslContext.select(field("nextval('seq_igrue_numero_scarico')", Integer.class)))
+                .map(Record1::value1);
+    }
+
+    @Override
+    public Mono<RefundExport> completeExportAndTransitionBatches(RefundExport refundExport, List<String> batchIds) {
+        if (refundExport == null || batchIds == null || batchIds.isEmpty()) {
+            return Mono.error(new IllegalArgumentException("RefundExport and non-empty batchIds are required"));
+        }
+        return Mono.defer(() -> transactionalOperator.transactional(
+                        ConnectionFactoryUtils.getConnection(connectionFactory)
+                                .flatMap(connection -> completeExportWithinTransaction(
+                                        DSL.using(connection, SQLDialect.POSTGRES),
+                                        refundExport,
+                                        batchIds
+                                ))))
+                .retryWhen(Retry.max(3).filter(SqlTransactionRetrySupport::isRetryableConcurrencyFailure));
+    }
+
+    private Mono<RefundExport> completeExportWithinTransaction(
+            DSLContext txDsl,
+            RefundExport refundExport,
+            List<String> batchIds
+    ) {
+        return Mono.from(txDsl.selectFrom(REFUND_EXPORTS)
+                        .where(REFUND_EXPORTS.INITIATIVE_ID.eq(refundExport.getInitiativeId())
+                                .and(REFUND_EXPORTS.PROGRESSIVE.eq(refundExport.getProgressive()))))
+                .map(mapper::fromRecord)
+                .switchIfEmpty(Mono.defer(() -> transitionBatchesAndInsertExport(txDsl, refundExport, batchIds)));
+    }
+
+    private Mono<RefundExport> transitionBatchesAndInsertExport(
+            DSLContext txDsl,
+            RefundExport refundExport,
+            List<String> batchIds
+    ) {
+        return Mono.from(txDsl.update(REWARD_BATCHES)
+                        .set(REWARD_BATCHES.STATUS, RewardBatchStatus.PENDING_REFUND.name())
+                        .set(REWARD_BATCHES.DELIVERY_DATE_REQUEST, currentLocalDateTime())
+                        .set(REWARD_BATCHES.UPDATE_DATE, currentLocalDateTime())
+                        .where(REWARD_BATCHES.INITIATIVE_ID.eq(refundExport.getInitiativeId())
+                                .and(REWARD_BATCHES.ID.in(batchIds))
+                                .and(REWARD_BATCHES.STATUS.eq(RewardBatchStatus.APPROVED.name()))))
+                .flatMap(updatedRows -> {
+                    if (updatedRows != batchIds.size()) {
+                        return Mono.error(new ClientExceptionWithBody(
+                                HttpStatus.CONFLICT,
+                                ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
+                                "One or more reward batches are not in APPROVED state"
+                        ));
+                    }
+                    String id = (refundExport.getId() == null || refundExport.getId().isBlank())
+                            ? UUID.randomUUID().toString()
+                            : refundExport.getId();
+                    LocalDateTime creationDate = refundExport.getCreationDate() != null
+                            ? refundExport.getCreationDate()
+                            : LocalDateTime.now();
+                    RefundExportStatus status = refundExport.getStatus() != null
+                            ? refundExport.getStatus()
+                            : RefundExportStatus.NOT_DOWNLOADED;
+                    String operatorLevel = refundExport.getOperatorLevel() != null
+                            ? refundExport.getOperatorLevel().name()
+                            : null;
+                    return Mono.from(txDsl.insertInto(REFUND_EXPORTS)
+                                    .set(REFUND_EXPORTS.ID, id)
+                                    .set(REFUND_EXPORTS.STATUS, status.name())
+                                    .set(REFUND_EXPORTS.FILE_NAME, refundExport.getFileName())
+                                    .set(REFUND_EXPORTS.CREATION_DATE, creationDate)
+                                    .set(REFUND_EXPORTS.FIRST_DOWNLOAD_DATE, refundExport.getFirstDownloadDate())
+                                    .set(REFUND_EXPORTS.NUMBER_OF_BATCHES, refundExport.getNumberOfBatches())
+                                    .set(REFUND_EXPORTS.REFUND_AMOUNT_CENTS, refundExport.getRefundAmountCents())
+                                    .set(REFUND_EXPORTS.INITIATIVE_ID, refundExport.getInitiativeId())
+                                    .set(REFUND_EXPORTS.PROGRESSIVE, refundExport.getProgressive())
+                                    .set(REFUND_EXPORTS.OPERATOR_LEVEL, operatorLevel)
+                                    .returning())
+                            .map(mapper::fromRecord);
+                });
     }
 
     private static List<? extends SortField<?>> sortFields(Sort sort) {
