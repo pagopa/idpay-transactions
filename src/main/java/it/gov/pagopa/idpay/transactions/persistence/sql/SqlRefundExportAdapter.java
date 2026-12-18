@@ -6,6 +6,8 @@ import static org.jooq.impl.DSL.count;
 import static org.jooq.impl.DSL.currentLocalDateTime;
 import static org.jooq.impl.DSL.field;
 
+import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
+import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import io.r2dbc.spi.ConnectionFactory;
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
@@ -13,6 +15,7 @@ import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
 import it.gov.pagopa.idpay.transactions.model.RefundExport;
 import it.gov.pagopa.idpay.transactions.persistence.port.RefundExportPersistencePort;
 import it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode;
+import java.time.LocalDateTime;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,6 +82,18 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                         .where(REFUND_EXPORTS.ID.eq(id)
                                 .and(REFUND_EXPORTS.INITIATIVE_ID.eq(initiativeId))))
                 .map(mapper::fromRecord);
+    }
+
+    @Override
+    public Mono<RefundExport> registerFirstDownload(String id, String initiativeId, RewardBatchAssignee operatorLevel, LocalDateTime firstDownloadDate) {
+        return Mono.from(dslContext.update(REFUND_EXPORTS)
+                        .set(REFUND_EXPORTS.STATUS, RefundExportStatus.DOWNLOADED.name())
+                        .set(REFUND_EXPORTS.OPERATOR_LEVEL, operatorLevel.name())
+                        .set(REFUND_EXPORTS.FIRST_DOWNLOAD_DATE, firstDownloadDate)
+                        .where(REFUND_EXPORTS.ID.eq(id)
+                                .and(REFUND_EXPORTS.INITIATIVE_ID.eq(initiativeId))
+                                .and(REFUND_EXPORTS.STATUS.eq(RefundExportStatus.NOT_DOWNLOADED.name()))))
+                .then(findByIdAndInitiativeId(id, initiativeId));
     }
 
     @Override
