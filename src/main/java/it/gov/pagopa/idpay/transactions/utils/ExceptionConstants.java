@@ -67,6 +67,8 @@ public final class ExceptionConstants {
         public static final String INVALID_CHECKS_ERROR = "INVALID_CHECKS_ERROR";
         public static final String REPORT_NOT_FOUND = "REPORT_NOT_FOUND";
         public static final String REPORT_NOT_GENERATED = "REPORT_NOT_GENERATED";
+        public static final String REFUND_EXPORT_NOT_FOUND = "REFUND_EXPORT_NOT_FOUND";
+        public static final String REFUND_EXPORT_MISSING_FILENAME = "REFUND_EXPORT_MISSING_FILENAME";
         public static final String REPORT_STATUS_NOT_ALLOWED = "REPORT_STATUS_NOT_ALLOWED";
         public static final String MERCHANT_NOT_FOUND = "MERCHANT_NOT_FOUND";
         public static final String MERCHANT_NOT_FOUND_IN_SELFCARE = "MERCHANT_NOT_FOUND_IN_SELFCARE";
@@ -122,6 +124,8 @@ public final class ExceptionConstants {
 
         public static final String ERROR_MESSAGE_INVALID_CHECKS_ERROR = "At least one checksError field must be true";
         public static final String  ERROR_MESSAGE_REPORT_NOT_FOUND = "Report %s not found for initiative %s ";
+        public static final String ERROR_MESSAGE_REFUND_EXPORT_NOT_FOUND = "Refund export %s not found for initiative %s";
+        public static final String ERROR_MESSAGE_REFUND_EXPORT_MISSING_FILENAME = "The refund export %s does not have an associated file name and cannot be downloaded";
         public static final String  ERROR_MESSAGE_MERCHANT_NOT_FOUND = "Merchant %s not found for initiative %s ";
         public static final String  ERROR_MESSAGE_MERCHANT_NOT_FOUND_IN_SELFCARE = "No institution records found for merchant fiscal code %s ";
         public static final String ERROR_MESSAGE_AMBIGUOUS_MERCHANT_DATA_IN_SELFCARE = "Multiple institutions found for the same fiscal code %s. Data is ambiguous.";

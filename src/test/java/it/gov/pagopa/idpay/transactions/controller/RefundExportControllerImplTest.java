@@ -10,6 +10,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.csrf;
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockUser;
 
+import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
+import it.gov.pagopa.idpay.transactions.dto.DownloadRefundExportResponseDTO;
 import it.gov.pagopa.idpay.transactions.dto.RefundExportDTO;
 import it.gov.pagopa.idpay.transactions.dto.RefundExportListDTO;
 import it.gov.pagopa.idpay.transactions.dto.mapper.RefundExportMapper;
@@ -28,6 +30,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
@@ -37,6 +40,7 @@ class RefundExportControllerImplTest {
 
     private static final String INITIATIVE_ID = "68dd003ccce8c534d1da22bc";
     private static final String URI = "/idpay/merchant/portal/initiatives/{initiativeId}/refund-exports";
+    private static final String DOWNLOAD_URI = URI + "/{exportId}/export-file/download";
 
     @Autowired
     private WebTestClient webClient;
@@ -124,6 +128,60 @@ class RefundExportControllerImplTest {
         verify(refundExportService).getRefundExports(eq(INITIATIVE_ID), captor.capture());
         assertEquals(0, captor.getValue().getPageNumber());
         assertEquals(10, captor.getValue().getPageSize());
+    }
+
+    @Test
+    void downloadRefundExport_ReturnsDownloadInfo_Success() {
+        LocalDateTime firstDownload = LocalDateTime.of(2026, Month.DECEMBER, 15, 15, 40);
+        DownloadRefundExportResponseDTO response = DownloadRefundExportResponseDTO.builder()
+                .url("https://storage/file?sas")
+                .status(RefundExportStatus.DOWNLOADED)
+                .firstDownloadDate(firstDownload)
+                .build();
+        when(refundExportService.downloadRefundExport(INITIATIVE_ID, "export1", "operator2"))
+                .thenReturn(Mono.just(response));
+
+        webClient.mutateWith(mockUser()).mutateWith(csrf()).get()
+                .uri(DOWNLOAD_URI, INITIATIVE_ID, "export1")
+                .header("x-organization-role", "operator2")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.url").isEqualTo("https://storage/file?sas")
+                .jsonPath("$.status").isEqualTo("DOWNLOADED")
+                .jsonPath("$.firstDownloadDate").isEqualTo("2026-12-15T15:40:00");
+
+        verify(refundExportService).downloadRefundExport(INITIATIVE_ID, "export1", "operator2");
+    }
+
+    @Test
+    void downloadRefundExport_NoRoleHeader_PassesNullRole() {
+        when(refundExportService.downloadRefundExport(INITIATIVE_ID, "export1", null))
+                .thenReturn(Mono.just(DownloadRefundExportResponseDTO.builder()
+                        .url("https://storage/file?sas")
+                        .status(RefundExportStatus.NOT_DOWNLOADED)
+                        .build()));
+
+        webClient.mutateWith(mockUser()).mutateWith(csrf()).get()
+                .uri(DOWNLOAD_URI, INITIATIVE_ID, "export1")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("NOT_DOWNLOADED")
+                .jsonPath("$.firstDownloadDate").doesNotExist();
+    }
+
+    @Test
+    void downloadRefundExport_NotFound_Returns404() {
+        when(refundExportService.downloadRefundExport(INITIATIVE_ID, "missing", "operator1"))
+                .thenReturn(Mono.error(new ClientExceptionWithBody(
+                        HttpStatus.NOT_FOUND, "REFUND_EXPORT_NOT_FOUND", "Refund export missing not found")));
+
+        webClient.mutateWith(mockUser()).mutateWith(csrf()).get()
+                .uri(DOWNLOAD_URI, INITIATIVE_ID, "missing")
+                .header("x-organization-role", "operator1")
+                .exchange()
+                .expectStatus().isNotFound();
     }
 
     @Test

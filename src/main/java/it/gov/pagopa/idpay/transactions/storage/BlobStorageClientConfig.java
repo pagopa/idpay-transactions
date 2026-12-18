@@ -53,4 +53,9 @@ public class BlobStorageClientConfig {
   public BlobContainerAsyncClient reportsMerchantBatchContainerClient(BlobServiceAsyncClient blobServiceClient){
     return blobServiceClient.getBlobContainerAsyncClient(properties.getReportsMerchantBatchContainerReference());
   }
+
+  @Bean("refundExportsContainerClient")
+  public BlobContainerAsyncClient refundExportsContainerClient(BlobServiceAsyncClient blobServiceClient){
+    return blobServiceClient.getBlobContainerAsyncClient(properties.getRefundExportsContainerReference());
+  }
 }
