@@ -275,8 +275,8 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
 
     @Test
     void completeExportRollsBackWhenAnyBatchIsNotApproved() {
-        insertRewardBatch("b-ok", "initiative", "m-1", "2026-11", RewardBatchStatus.APPROVED);
-        insertRewardBatch("b-sent", "initiative", "m-2", "2026-11", RewardBatchStatus.SENT);
+        insertRewardBatch("b-ok", "initiative", "m-1", "2026-12", RewardBatchStatus.APPROVED);
+        insertRewardBatch("b-sent", "initiative", "m-2", "2026-12", RewardBatchStatus.SENT);
 
         RefundExport toSave = export(null, "initiative", "E56_20261217_0000011.txt", 17, 11);
 
