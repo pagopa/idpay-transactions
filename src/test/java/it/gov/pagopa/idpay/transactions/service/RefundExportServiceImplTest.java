@@ -81,9 +81,15 @@ class RefundExportServiceImplTest {
     void downloadRefundExport_FirstDownloadByOperator_UpdatesExport(String role, RewardBatchAssignee level) {
         when(refundExportPersistencePort.findByIdAndInitiativeId(EXPORT_ID, INITIATIVE_ID))
                 .thenReturn(Mono.just(notDownloadedExport()));
-        when(refundExportPersistencePort.save(any(RefundExport.class)))
-                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
         when(refundExportBlobService.getFileSignedUrl(BLOB_PATH)).thenReturn(Mono.just(SIGNED_URL));
+        when(refundExportPersistencePort.registerFirstDownload(eq(EXPORT_ID), eq(INITIATIVE_ID), eq(level), any(LocalDateTime.class)))
+                .thenAnswer(invocation -> {
+                    RefundExport persisted = notDownloadedExport();
+                    persisted.setStatus(RefundExportStatus.DOWNLOADED);
+                    persisted.setOperatorLevel(invocation.getArgument(2));
+                    persisted.setFirstDownloadDate(invocation.getArgument(3));
+                    return Mono.just(persisted);
+                });
 
         StepVerifier.create(service.downloadRefundExport(INITIATIVE_ID, EXPORT_ID, role))
                 .assertNext(response -> {
@@ -93,11 +99,29 @@ class RefundExportServiceImplTest {
                 })
                 .verifyComplete();
 
-        ArgumentCaptor<RefundExport> captor = ArgumentCaptor.forClass(RefundExport.class);
-        verify(refundExportPersistencePort).save(captor.capture());
-        assertEquals(RefundExportStatus.DOWNLOADED, captor.getValue().getStatus());
-        assertEquals(level, captor.getValue().getOperatorLevel());
-        assertNotNull(captor.getValue().getFirstDownloadDate());
+        verify(refundExportPersistencePort).registerFirstDownload(eq(EXPORT_ID), eq(INITIATIVE_ID), eq(level), any(LocalDateTime.class));
+    }
+
+    @Test
+    void downloadRefundExport_ConcurrentFirstDownload_ReturnsValuesPersistedByOtherRequest() {
+        LocalDateTime otherDownload = LocalDateTime.of(2026, Month.DECEMBER, 15, 15, 40);
+        RefundExport persisted = notDownloadedExport();
+        persisted.setStatus(RefundExportStatus.DOWNLOADED);
+        persisted.setOperatorLevel(RewardBatchAssignee.L1);
+        persisted.setFirstDownloadDate(otherDownload);
+
+        when(refundExportPersistencePort.findByIdAndInitiativeId(EXPORT_ID, INITIATIVE_ID))
+                .thenReturn(Mono.just(notDownloadedExport()));
+        when(refundExportBlobService.getFileSignedUrl(BLOB_PATH)).thenReturn(Mono.just(SIGNED_URL));
+        when(refundExportPersistencePort.registerFirstDownload(eq(EXPORT_ID), eq(INITIATIVE_ID), eq(RewardBatchAssignee.L2), any(LocalDateTime.class)))
+                .thenReturn(Mono.just(persisted));
+
+        StepVerifier.create(service.downloadRefundExport(INITIATIVE_ID, EXPORT_ID, "operator2"))
+                .assertNext(response -> {
+                    assertEquals(RefundExportStatus.DOWNLOADED, response.getStatus());
+                    assertEquals(otherDownload, response.getFirstDownloadDate());
+                })
+                .verifyComplete();
     }
 
     @ParameterizedTest
@@ -116,7 +140,7 @@ class RefundExportServiceImplTest {
                 })
                 .verifyComplete();
 
-        verify(refundExportPersistencePort, never()).save(any());
+        verify(refundExportPersistencePort, never()).registerFirstDownload(any(), any(), any(), any());
     }
 
     @Test
@@ -139,7 +163,7 @@ class RefundExportServiceImplTest {
                 })
                 .verifyComplete();
 
-        verify(refundExportPersistencePort, never()).save(any());
+        verify(refundExportPersistencePort, never()).registerFirstDownload(any(), any(), any(), any());
         assertEquals(RewardBatchAssignee.L1, downloaded.getOperatorLevel());
     }
 
@@ -176,8 +200,23 @@ class RefundExportServiceImplTest {
                 })
                 .verify();
 
-        verify(refundExportPersistencePort, never()).save(any());
+        verify(refundExportPersistencePort, never()).registerFirstDownload(any(), any(), any(), any());
         verifyNoInteractions(refundExportBlobService);
+    }
+
+    @Test
+    void downloadRefundExport_BlobFails_PropagatesErrorAndDoesNotRegisterDownload() {
+        when(refundExportPersistencePort.findByIdAndInitiativeId(EXPORT_ID, INITIATIVE_ID))
+                .thenReturn(Mono.just(notDownloadedExport()));
+        when(refundExportBlobService.getFileSignedUrl(BLOB_PATH))
+                .thenReturn(Mono.error(new IllegalStateException("blob error")));
+
+        StepVerifier.create(service.downloadRefundExport(INITIATIVE_ID, EXPORT_ID, "operator1"))
+                .expectError(IllegalStateException.class)
+                .verify();
+
+        verify(refundExportPersistencePort, never()).registerFirstDownload(any(), any(), any(), any());
+        verify(refundExportPersistencePort, never()).save(any());
     }
 
     @Test

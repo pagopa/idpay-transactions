@@ -7,8 +7,6 @@ import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import it.gov.pagopa.idpay.transactions.model.RefundExport;
 import it.gov.pagopa.idpay.transactions.persistence.port.RefundExportPersistencePort;
 import it.gov.pagopa.idpay.transactions.storage.RefundExportBlobService;
-import it.gov.pagopa.idpay.transactions.model.RefundExport;
-import it.gov.pagopa.idpay.transactions.persistence.port.RefundExportPersistencePort;
 import it.gov.pagopa.idpay.transactions.utils.Utilities;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -27,15 +25,11 @@ import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.Exceptio
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_REFUND_EXPORT_MISSING_FILENAME;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionMessage.ERROR_MESSAGE_REFUND_EXPORT_NOT_FOUND;
 
-import org.springframework.stereotype.Service;
-import reactor.core.publisher.Mono;
-
 @Slf4j
 @Service
 public class RefundExportServiceImpl implements RefundExportService {
 
     private static final String CREATION_DATE_SORT_FIELD = "creationDate";
-
     private static final String REFUND_EXPORT_PATH_STORAGE_FORMAT = "initiative/%s/refund-exports/%s/%s";
 
     private final RefundExportPersistencePort refundExportPersistencePort;
@@ -45,6 +39,21 @@ public class RefundExportServiceImpl implements RefundExportService {
                                    RefundExportBlobService refundExportBlobService) {
         this.refundExportPersistencePort = refundExportPersistencePort;
         this.refundExportBlobService = refundExportBlobService;
+    }
+
+    @Override
+    public Mono<Page<RefundExport>> getRefundExports(String initiativeId, Pageable pageable) {
+        log.info("[GET_REFUND_EXPORTS] Fetching refund exports for initiative: {}", Utilities.sanitizeString(initiativeId));
+
+        Pageable sortedPageable = PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, CREATION_DATE_SORT_FIELD));
+
+        return refundExportPersistencePort.findByInitiativeId(initiativeId, sortedPageable)
+                .collectList()
+                .zipWith(refundExportPersistencePort.countByInitiativeId(initiativeId))
+                .map(tuple -> new PageImpl<>(tuple.getT1(), sortedPageable, tuple.getT2()));
     }
 
     @Override
@@ -64,14 +73,14 @@ public class RefundExportServiceImpl implements RefundExportService {
                                 REFUND_EXPORT_MISSING_FILENAME,
                                 ERROR_MESSAGE_REFUND_EXPORT_MISSING_FILENAME.formatted(exportId)));
                     }
-                    return registerFirstDownload(refundExport, organizationRole)
-                            .flatMap(updated -> refundExportBlobService.getFileSignedUrl(
-                                            REFUND_EXPORT_PATH_STORAGE_FORMAT.formatted(
-                                                    initiativeId, exportId, updated.getFileName()))
-                                    .map(url -> DownloadRefundExportResponseDTO.builder()
+                    // The download is registered only after the signed URL has been generated
+                    return refundExportBlobService.getFileSignedUrl(
+                                    REFUND_EXPORT_PATH_STORAGE_FORMAT.formatted(initiativeId, exportId, refundExport.getFileName()))
+                            .flatMap(url -> registerFirstDownload(refundExport, organizationRole)
+                                    .map(current -> DownloadRefundExportResponseDTO.builder()
                                             .url(url)
-                                            .status(updated.getStatus())
-                                            .firstDownloadDate(updated.getFirstDownloadDate())
+                                            .status(current.getStatus())
+                                            .firstDownloadDate(current.getFirstDownloadDate())
                                             .build()));
                 });
     }
@@ -82,10 +91,8 @@ public class RefundExportServiceImpl implements RefundExportService {
         if (operatorLevel == null || RefundExportStatus.DOWNLOADED.equals(refundExport.getStatus())) {
             return Mono.just(refundExport);
         }
-        refundExport.setStatus(RefundExportStatus.DOWNLOADED);
-        refundExport.setOperatorLevel(operatorLevel);
-        refundExport.setFirstDownloadDate(LocalDateTime.now());
-        return refundExportPersistencePort.save(refundExport);
+        return refundExportPersistencePort.registerFirstDownload(
+                refundExport.getId(), refundExport.getInitiativeId(), operatorLevel, LocalDateTime.now());
     }
 
     private static RewardBatchAssignee resolveOperatorLevel(String organizationRole) {
@@ -93,25 +100,5 @@ public class RefundExportServiceImpl implements RefundExportService {
         if ("operator2".equalsIgnoreCase(organizationRole)) return RewardBatchAssignee.L2;
         if ("operator3".equalsIgnoreCase(organizationRole)) return RewardBatchAssignee.L3;
         return null;
-
-    private final RefundExportPersistencePort refundExportPersistencePort;
-
-    public RefundExportServiceImpl(RefundExportPersistencePort refundExportPersistencePort) {
-        this.refundExportPersistencePort = refundExportPersistencePort;
-    }
-
-    @Override
-    public Mono<Page<RefundExport>> getRefundExports(String initiativeId, Pageable pageable) {
-        log.info("[GET_REFUND_EXPORTS] Fetching refund exports for initiative: {}", Utilities.sanitizeString(initiativeId));
-
-        Pageable sortedPageable = PageRequest.of(
-                pageable.getPageNumber(),
-                pageable.getPageSize(),
-                Sort.by(Sort.Direction.DESC, CREATION_DATE_SORT_FIELD));
-
-        return refundExportPersistencePort.findByInitiativeId(initiativeId, sortedPageable)
-                .collectList()
-                .zipWith(refundExportPersistencePort.countByInitiativeId(initiativeId))
-                .map(tuple -> new PageImpl<>(tuple.getT1(), sortedPageable, tuple.getT2()));
     }
 }
