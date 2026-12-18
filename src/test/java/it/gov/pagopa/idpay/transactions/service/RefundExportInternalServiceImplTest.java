@@ -2,6 +2,7 @@ package it.gov.pagopa.idpay.transactions.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -107,6 +108,8 @@ class RefundExportInternalServiceImplTest {
                     assertEquals("Fallback 2", chunk1.batches().get(1).businessName());
 
                     var chunk2 = response.chunks().get(1);
+                    assertNotNull(chunk1.exportId());
+                    assertNotNull(chunk2.exportId());
                     assertEquals(102, chunk2.numeroScarico());
                     assertEquals(1L, chunk2.numberOfBatches());
                     assertEquals(500L, chunk2.refundAmountCents());
