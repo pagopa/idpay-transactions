@@ -284,6 +284,15 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
                     assertEquals(409, ex.getHttpStatus().value());
                 })
                 .verify();
+
+        // Retry with same exportId + progressive but different fileName must fail with 409 Conflict
+        RefundExport conflictingFileName = export(explicitId, "initiative", "E56_20261217_9999999.txt", 17, 10);
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(conflictingFileName, List.of("b-1", "b-2")))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(409, ex.getHttpStatus().value());
+                })
+                .verify();
     }
 
     @Test

@@ -262,8 +262,7 @@ public class RefundExportInternalServiceImpl implements RefundExportInternalServ
 
     private static boolean isValidUuid(String value) {
         try {
-            UUID.fromString(value);
-            return true;
+            return UUID.fromString(value).toString().equals(value);
         } catch (IllegalArgumentException ex) {
             return false;
         }

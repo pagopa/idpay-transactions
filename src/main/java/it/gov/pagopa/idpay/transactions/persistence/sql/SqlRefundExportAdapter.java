@@ -19,6 +19,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -147,11 +148,13 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                                 .and(REFUND_EXPORTS.PROGRESSIVE.eq(refundExport.getProgressive()))))
                 .map(mapper::fromRecord)
                 .flatMap(existing -> {
-                    if (refundExport.getId() != null && !refundExport.getId().equals(existing.getId())) {
+                    if (refundExport.getId() != null
+                            && (!refundExport.getId().equals(existing.getId())
+                                    || !Objects.equals(refundExport.getFileName(), existing.getFileName()))) {
                         return Mono.error(new ClientExceptionWithBody(
                                 HttpStatus.CONFLICT,
                                 ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
-                                "Refund export already exists with a different exportId"
+                                "Refund export already exists with a different exportId or fileName"
                         ));
                     }
                     return Mono.just(existing);
@@ -202,8 +205,15 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                                     .set(REFUND_EXPORTS.INITIATIVE_ID, refundExport.getInitiativeId())
                                     .set(REFUND_EXPORTS.PROGRESSIVE, refundExport.getProgressive())
                                     .set(REFUND_EXPORTS.OPERATOR_LEVEL, operatorLevel)
+                                    .onConflict(REFUND_EXPORTS.ID)
+                                    .doNothing()
                                     .returning())
-                            .map(mapper::fromRecord);
+                            .map(mapper::fromRecord)
+                            .switchIfEmpty(Mono.error(new ClientExceptionWithBody(
+                                    HttpStatus.CONFLICT,
+                                    ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                                    "Refund export already exists with the same exportId"
+                            )));
                 });
     }
 

@@ -266,6 +266,15 @@ class RefundExportInternalServiceImplTest {
                 })
                 .verify();
 
+        var uppercaseUuid = new CompleteRefundExportRequest(
+                101, "file.txt", null, 1L, 1000L, List.of("b1"), "8B4C29A6-139A-4F4B-9A9D-BD1F31924C19");
+        StepVerifier.create(service.complete(INITIATIVE_ID, uppercaseUuid))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+                })
+                .verify();
+
         var wrongBlobPath = new CompleteRefundExportRequest(
                 101,
                 "file.txt",
