@@ -2,7 +2,6 @@ package it.gov.pagopa.idpay.transactions.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
-import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,7 +23,4 @@ public class RefundExportDTO {
     private LocalDateTime firstDownloadDate;
     private Long numberOfBatches;
     private Long refundAmountCents;
-    private String initiativeId;
-    private Integer progressive;
-    private RewardBatchAssignee operatorLevel;
 }
