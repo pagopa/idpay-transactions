@@ -146,6 +146,16 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                         .where(REFUND_EXPORTS.INITIATIVE_ID.eq(refundExport.getInitiativeId())
                                 .and(REFUND_EXPORTS.PROGRESSIVE.eq(refundExport.getProgressive()))))
                 .map(mapper::fromRecord)
+                .flatMap(existing -> {
+                    if (refundExport.getId() != null && !refundExport.getId().equals(existing.getId())) {
+                        return Mono.error(new ClientExceptionWithBody(
+                                HttpStatus.CONFLICT,
+                                ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                                "Refund export already exists with a different exportId"
+                        ));
+                    }
+                    return Mono.just(existing);
+                })
                 .switchIfEmpty(Mono.defer(() -> transitionBatchesAndInsertExport(txDsl, refundExport, batchIds)));
     }
 

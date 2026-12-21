@@ -254,11 +254,12 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
         insertRewardBatch("b-1", "initiative", "m-1", "2026-11", RewardBatchStatus.APPROVED);
         insertRewardBatch("b-2", "initiative", "m-2", "2026-11", RewardBatchStatus.APPROVED);
 
-        RefundExport toSave = export(null, "initiative", "E56_20261217_0000010.txt", 17, 10);
+        String explicitId = "8b4c29a6-139a-4f4b-9a9d-bd1f31924c19";
+        RefundExport toSave = export(explicitId, "initiative", "E56_20261217_0000010.txt", 17, 10);
 
         StepVerifier.create(adapter.completeExportAndTransitionBatches(toSave, List.of("b-1", "b-2")))
                 .assertNext(saved -> {
-                    assertNotNull(saved.getId());
+                    assertEquals(explicitId, saved.getId());
                     assertEquals(10, saved.getProgressive());
                     assertEquals(RefundExportStatus.NOT_DOWNLOADED, saved.getStatus());
                 })
@@ -267,10 +268,22 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
         assertEquals(RewardBatchStatus.PENDING_REFUND.name(), batchStatus("b-1"));
         assertEquals(RewardBatchStatus.PENDING_REFUND.name(), batchStatus("b-2"));
 
-        // Idempotent retry with same initiativeId + progressive returns existing record
+        // Idempotent retry with same initiativeId + progressive + exportId returns existing record
         StepVerifier.create(adapter.completeExportAndTransitionBatches(toSave, List.of("b-1", "b-2")))
-                .assertNext(existing -> assertEquals(10, existing.getProgressive()))
+                .assertNext(existing -> {
+                    assertEquals(explicitId, existing.getId());
+                    assertEquals(10, existing.getProgressive());
+                })
                 .verifyComplete();
+
+        // Retry with same initiativeId + progressive but different exportId must fail with 409 Conflict
+        RefundExport conflicting = export("99999999-139a-4f4b-9a9d-bd1f31924c19", "initiative", "E56_20261217_0000010.txt", 17, 10);
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(conflicting, List.of("b-1", "b-2")))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(409, ex.getHttpStatus().value());
+                })
+                .verify();
     }
 
     @Test

@@ -42,6 +42,7 @@ public class RefundExportInternalServiceImpl implements RefundExportInternalServ
 
     static final int MAX_ROWS_PER_FILE = 900;
     private static final int MERCHANT_FETCH_CONCURRENCY = 8;
+    private static final String REFUND_EXPORT_PATH_STORAGE_FORMAT = "initiative/%s/refund-exports/%s/%s";
 
     private final RewardBatchLifecyclePort rewardBatchLifecyclePort;
     private final RefundExportPersistencePort refundExportPersistencePort;
@@ -184,6 +185,26 @@ public class RefundExportInternalServiceImpl implements RefundExportInternalServ
         String exportId = (request.exportId() != null && !request.exportId().isBlank())
                 ? request.exportId().trim()
                 : null;
+        if (exportId != null) {
+            if (!isValidUuid(exportId)) {
+                return Mono.error(new ClientExceptionWithBody(
+                        HttpStatus.BAD_REQUEST,
+                        ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                        "exportId must be a valid UUID"
+                ));
+            }
+            if (request.blobPath() != null && !request.blobPath().isBlank()) {
+                String expectedBlobPath = REFUND_EXPORT_PATH_STORAGE_FORMAT.formatted(
+                        initiativeId, exportId, request.fileName().trim());
+                if (!expectedBlobPath.equals(request.blobPath().trim())) {
+                    return Mono.error(new ClientExceptionWithBody(
+                            HttpStatus.BAD_REQUEST,
+                            ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                            "blobPath does not match expected export storage path"
+                    ));
+                }
+            }
+        }
         RefundExport refundExport = RefundExport.builder()
                 .id(exportId)
                 .status(RefundExportStatus.NOT_DOWNLOADED)
@@ -237,6 +258,15 @@ public class RefundExportInternalServiceImpl implements RefundExportInternalServ
 
     private static String safeTrim(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private static boolean isValidUuid(String value) {
+        try {
+            UUID.fromString(value);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     private static List<List<RewardBatch>> partition(List<RewardBatch> items, int chunkSize) {

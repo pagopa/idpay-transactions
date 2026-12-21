@@ -213,6 +213,79 @@ class RefundExportInternalServiceImplTest {
     }
 
     @Test
+    void completePersistsExportWithProvidedExportIdAndValidatesBlobPath() {
+        LocalDateTime now = LocalDateTime.of(2026, Month.DECEMBER, 17, 10, 0);
+        String explicitExportId = "8b4c29a6-139a-4f4b-9a9d-bd1f31924c19";
+        String expectedBlobPath = "initiative/" + INITIATIVE_ID + "/refund-exports/"
+                + explicitExportId + "/E56_20261217_0000101.txt";
+        RefundExport saved = RefundExport.builder()
+                .id(explicitExportId)
+                .status(RefundExportStatus.NOT_DOWNLOADED)
+                .fileName("E56_20261217_0000101.txt")
+                .creationDate(now)
+                .firstDownloadDate(null)
+                .numberOfBatches(2L)
+                .refundAmountCents(3500L)
+                .initiativeId(INITIATIVE_ID)
+                .progressive(101)
+                .build();
+
+        when(refundExportPersistencePort.completeExportAndTransitionBatches(any(), anyList()))
+                .thenReturn(Mono.just(saved));
+
+        var request = new CompleteRefundExportRequest(
+                101,
+                "E56_20261217_0000101.txt",
+                expectedBlobPath,
+                2L,
+                3500L,
+                List.of("batch-1", "batch-2"),
+                explicitExportId
+        );
+
+        StepVerifier.create(service.complete(INITIATIVE_ID, request))
+                .assertNext(response -> assertEquals(explicitExportId, response.exportId()))
+                .verifyComplete();
+
+        ArgumentCaptor<RefundExport> exportCaptor = ArgumentCaptor.forClass(RefundExport.class);
+        verify(refundExportPersistencePort).completeExportAndTransitionBatches(
+                exportCaptor.capture(),
+                eq(List.of("batch-1", "batch-2"))
+        );
+        assertEquals(explicitExportId, exportCaptor.getValue().getId());
+    }
+
+    @Test
+    void completeRejectsInvalidExportIdOrMismatchedBlobPath() {
+        var invalidUuid = new CompleteRefundExportRequest(
+                101, "file.txt", null, 1L, 1000L, List.of("b1"), "not-a-uuid");
+        StepVerifier.create(service.complete(INITIATIVE_ID, invalidUuid))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+                })
+                .verify();
+
+        var wrongBlobPath = new CompleteRefundExportRequest(
+                101,
+                "file.txt",
+                "initiative/" + INITIATIVE_ID + "/igrue/file.txt",
+                1L,
+                1000L,
+                List.of("b1"),
+                "8b4c29a6-139a-4f4b-9a9d-bd1f31924c19"
+        );
+        StepVerifier.create(service.complete(INITIATIVE_ID, wrongBlobPath))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+                })
+                .verify();
+
+        verifyNoInteractions(refundExportPersistencePort);
+    }
+
+    @Test
     void completeRejectsMismatchedOrDuplicateBatches() {
         var mismatch = new CompleteRefundExportRequest(101, "file.txt", null, 2L, 1000L, List.of("b1"));
         StepVerifier.create(service.complete(INITIATIVE_ID, mismatch))
