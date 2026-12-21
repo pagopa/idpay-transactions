@@ -70,8 +70,6 @@ class RefundExportControllerImplTest {
                 .creationDate(LocalDateTime.of(2026, Month.DECEMBER, 15, 15, 34))
                 .numberOfBatches(223L)
                 .refundAmountCents(225078900L)
-                .initiativeId(INITIATIVE_ID)
-                .progressive(0)
                 .build();
         RefundExportListDTO listDTO = RefundExportListDTO.builder()
                 .refundExports(List.of(dto))
