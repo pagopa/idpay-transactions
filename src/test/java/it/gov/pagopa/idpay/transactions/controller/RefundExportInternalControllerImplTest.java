@@ -48,6 +48,7 @@ class RefundExportInternalControllerImplTest {
         PrepareRefundExportsResponse response = new PrepareRefundExportsResponse(
                 List.of(new DistinctMerchantDTO("m-1", "02180760965", "02180760965")),
                 List.of(new RefundExportChunkDTO(
+                        "exp-1",
                         1,
                         1L,
                         15000L,
