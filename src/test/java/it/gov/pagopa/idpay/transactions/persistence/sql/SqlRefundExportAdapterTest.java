@@ -59,6 +59,8 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
 
     @BeforeEach
     void clearDatabase() {
+        databaseClient().sql("DELETE FROM reward_transactions").fetch().rowsUpdated().block();
+        databaseClient().sql("DELETE FROM reward_batches").fetch().rowsUpdated().block();
         databaseClient().sql("DELETE FROM refund_exports").fetch().rowsUpdated().block();
     }
 
@@ -253,6 +255,8 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
     void completeExportTransitionsApprovedBatchesAtomicallyAndIsIdempotent() {
         insertRewardBatch("b-1", "initiative", "m-1", "2026-11", RewardBatchStatus.APPROVED);
         insertRewardBatch("b-2", "initiative", "m-2", "2026-11", RewardBatchStatus.APPROVED);
+        insertRewardTransaction("t-1", "b-1", "initiative", 100000000L);
+        insertRewardTransaction("t-2", "b-2", "initiative", 125078900L);
 
         String explicitId = "8b4c29a6-139a-4f4b-9a9d-bd1f31924c19";
         RefundExport toSave = export(explicitId, "initiative", "E56_20261217_0000010.txt", 17, 10);
@@ -293,12 +297,23 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
                     assertEquals(409, ex.getHttpStatus().value());
                 })
                 .verify();
+
+        // Retry with same exportId + progressive + fileName but different refundAmountCents must fail with 409 Conflict
+        RefundExport conflictingAmount = export(explicitId, "initiative", "E56_20261217_0000010.txt", 17, 10);
+        conflictingAmount.setRefundAmountCents(999L);
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(conflictingAmount, List.of("b-1", "b-2")))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(409, ex.getHttpStatus().value());
+                })
+                .verify();
     }
 
     @Test
     void completeExportRollsBackWhenAnyBatchIsNotApproved() {
         insertRewardBatch("b-ok", "initiative", "m-1", "2026-12", RewardBatchStatus.APPROVED);
         insertRewardBatch("b-sent", "initiative", "m-2", "2026-12", RewardBatchStatus.SENT);
+        insertRewardTransaction("t-ok", "b-ok", "initiative", 225078900L);
 
         RefundExport toSave = export(null, "initiative", "E56_20261217_0000011.txt", 17, 11);
 
@@ -308,6 +323,58 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
 
         assertEquals(RewardBatchStatus.APPROVED.name(), batchStatus("b-ok"));
         assertEquals(0L, adapter.countByInitiativeId("initiative").block());
+    }
+
+    @Test
+    void completeExportRejectsZeroAmountOrTotalMismatchAndSerializesConcurrentRetries() {
+        insertRewardBatch("b-zero", "initiative", "m-1", "2026-12", RewardBatchStatus.APPROVED);
+        RefundExport zeroExport = export("11111111-139a-4f4b-9a9d-bd1f31924c19", "initiative", "E56_20261217_0000012.txt", 17, 12);
+        zeroExport.setNumberOfBatches(1L);
+        zeroExport.setRefundAmountCents(1000L);
+
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(zeroExport, List.of("b-zero")))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(409, ex.getHttpStatus().value());
+                })
+                .verify();
+        assertEquals(RewardBatchStatus.APPROVED.name(), batchStatus("b-zero"));
+
+        insertRewardTransaction("t-zero", "b-zero", "initiative", 2000L);
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(zeroExport, List.of("b-zero")))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(409, ex.getHttpStatus().value());
+                })
+                .verify();
+        assertEquals(RewardBatchStatus.APPROVED.name(), batchStatus("b-zero"));
+
+        zeroExport.setRefundAmountCents(2000L);
+        List<RefundExport> concurrentResults = Flux.merge(
+                        adapter.completeExportAndTransitionBatches(zeroExport, List.of("b-zero"))
+                                .subscribeOn(Schedulers.parallel()),
+                        adapter.completeExportAndTransitionBatches(zeroExport, List.of("b-zero"))
+                                .subscribeOn(Schedulers.parallel()))
+                .collectList()
+                .block();
+        assertNotNull(concurrentResults);
+        assertEquals(2, concurrentResults.size());
+        assertEquals(1L, adapter.countByInitiativeId("initiative").block());
+    }
+
+    private void insertRewardTransaction(String id, String batchId, String initiativeId, long accruedRewardCents) {
+        databaseClient().sql("""
+                INSERT INTO reward_transactions (
+                    transaction_id, initiative_id, reward_batch_id, reward_batch_trx_status, accrued_reward_cents
+                ) VALUES (:id, :initiativeId, :batchId, 'APPROVED', :amount)
+                """)
+                .bind("id", id)
+                .bind("initiativeId", initiativeId)
+                .bind("batchId", batchId)
+                .bind("amount", accruedRewardCents)
+                .fetch()
+                .rowsUpdated()
+                .block();
     }
 
     private void insertRewardBatch(String id, String initiativeId, String merchantId, String month, RewardBatchStatus status) {

@@ -183,10 +183,11 @@ class RefundExportInternalServiceImplTest {
         var request = new CompleteRefundExportRequest(
                 101,
                 " E56_20261217_0000101.txt ",
-                "igrue/69e0fa95e21efa516c7b8dec/E56_20261217_0000101.txt",
+                "initiative/69e0fa95e21efa516c7b8dec/refund-exports/8b4c29a6-139a-4f4b-9a9d-bd1f31924c19/E56_20261217_0000101.txt",
                 2L,
                 3500L,
-                List.of("batch-1", "batch-2")
+                List.of("batch-1", "batch-2"),
+                "8b4c29a6-139a-4f4b-9a9d-bd1f31924c19"
         );
 
         StepVerifier.create(service.complete(INITIATIVE_ID, request))
@@ -257,6 +258,15 @@ class RefundExportInternalServiceImplTest {
 
     @Test
     void completeRejectsInvalidExportIdOrMismatchedBlobPath() {
+        var missingUuid = new CompleteRefundExportRequest(
+                101, "file.txt", null, 1L, 1000L, List.of("b1"));
+        StepVerifier.create(service.complete(INITIATIVE_ID, missingUuid))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+                })
+                .verify();
+
         var invalidUuid = new CompleteRefundExportRequest(
                 101, "file.txt", null, 1L, 1000L, List.of("b1"), "not-a-uuid");
         StepVerifier.create(service.complete(INITIATIVE_ID, invalidUuid))

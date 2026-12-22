@@ -107,10 +107,11 @@ class RefundExportInternalControllerImplTest {
         CompleteRefundExportRequest request = new CompleteRefundExportRequest(
                 1,
                 "E56_20261217_0000001.txt",
-                "igrue/69e0fa95e21efa516c7b8dec/E56_20261217_0000001.txt",
+                "initiative/69e0fa95e21efa516c7b8dec/refund-exports/8b4c29a6-139a-4f4b-9a9d-bd1f31924c19/E56_20261217_0000001.txt",
                 1L,
                 15000L,
-                List.of("batch-1")
+                List.of("batch-1"),
+                "8b4c29a6-139a-4f4b-9a9d-bd1f31924c19"
         );
 
         webClient.mutateWith(csrf()).mutateWith(mockUser())
@@ -163,7 +164,8 @@ class RefundExportInternalControllerImplTest {
                 null,
                 1L,
                 15000L,
-                List.of("batch-1")
+                List.of("batch-1"),
+                "8b4c29a6-139a-4f4b-9a9d-bd1f31924c19"
         );
 
         webClient.mutateWith(csrf()).mutateWith(mockUser())

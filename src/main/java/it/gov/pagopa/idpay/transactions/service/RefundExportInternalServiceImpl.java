@@ -182,27 +182,23 @@ public class RefundExportInternalServiceImpl implements RefundExportInternalServ
             ));
         }
 
-        String exportId = (request.exportId() != null && !request.exportId().isBlank())
-                ? request.exportId().trim()
-                : null;
-        if (exportId != null) {
-            if (!isValidUuid(exportId)) {
+        String exportId = request.exportId() != null ? request.exportId().trim() : "";
+        if (exportId.isEmpty() || !isValidUuid(exportId)) {
+            return Mono.error(new ClientExceptionWithBody(
+                    HttpStatus.BAD_REQUEST,
+                    ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                    "exportId must be a valid UUID"
+            ));
+        }
+        if (request.blobPath() != null && !request.blobPath().isBlank()) {
+            String expectedBlobPath = REFUND_EXPORT_PATH_STORAGE_FORMAT.formatted(
+                    initiativeId, exportId, request.fileName().trim());
+            if (!expectedBlobPath.equals(request.blobPath().trim())) {
                 return Mono.error(new ClientExceptionWithBody(
                         HttpStatus.BAD_REQUEST,
                         ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
-                        "exportId must be a valid UUID"
+                        "blobPath does not match expected export storage path"
                 ));
-            }
-            if (request.blobPath() != null && !request.blobPath().isBlank()) {
-                String expectedBlobPath = REFUND_EXPORT_PATH_STORAGE_FORMAT.formatted(
-                        initiativeId, exportId, request.fileName().trim());
-                if (!expectedBlobPath.equals(request.blobPath().trim())) {
-                    return Mono.error(new ClientExceptionWithBody(
-                            HttpStatus.BAD_REQUEST,
-                            ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
-                            "blobPath does not match expected export storage path"
-                    ));
-                }
             }
         }
         RefundExport refundExport = RefundExport.builder()

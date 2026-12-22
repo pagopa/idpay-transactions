@@ -1,6 +1,5 @@
 package it.gov.pagopa.idpay.transactions.service;
 
-import static it.gov.pagopa.common.utils.CommonConstants.ZONEID;
 
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.dto.DownloadRefundExportResponseDTO;
@@ -21,6 +20,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.REFUND_EXPORT_MISSING_FILENAME;
 import static it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode.REFUND_EXPORT_NOT_FOUND;
@@ -94,7 +94,7 @@ public class RefundExportServiceImpl implements RefundExportService {
             return Mono.just(refundExport);
         }
         return refundExportPersistencePort.registerFirstDownload(
-                refundExport.getId(), refundExport.getInitiativeId(), operatorLevel, LocalDateTime.now(ZONEID));
+                refundExport.getId(), refundExport.getInitiativeId(), operatorLevel, LocalDateTime.now(ZoneOffset.UTC));
     }
 
     private static RewardBatchAssignee resolveOperatorLevel(String organizationRole) {

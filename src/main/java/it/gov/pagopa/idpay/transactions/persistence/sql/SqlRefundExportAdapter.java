@@ -2,15 +2,20 @@ package it.gov.pagopa.idpay.transactions.persistence.sql;
 
 import static it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RefundExports.REFUND_EXPORTS;
 import static it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardBatches.REWARD_BATCHES;
+import static it.gov.pagopa.idpay.transactions.persistence.sql.generated.tables.RewardTransactions.REWARD_TRANSACTIONS;
+import static org.jooq.impl.DSL.coalesce;
 import static org.jooq.impl.DSL.count;
 import static org.jooq.impl.DSL.currentLocalDateTime;
 import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.sum;
+import static org.jooq.impl.DSL.val;
 
 import io.r2dbc.spi.ConnectionFactory;
 import it.gov.pagopa.common.web.exception.ClientExceptionWithBody;
 import it.gov.pagopa.idpay.transactions.enums.RefundExportStatus;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchAssignee;
 import it.gov.pagopa.idpay.transactions.enums.RewardBatchStatus;
+import it.gov.pagopa.idpay.transactions.enums.RewardBatchTrxStatus;
 import it.gov.pagopa.idpay.transactions.model.RefundExport;
 import it.gov.pagopa.idpay.transactions.persistence.port.RefundExportPersistencePort;
 import it.gov.pagopa.idpay.transactions.utils.ExceptionConstants.ExceptionCode;
@@ -143,23 +148,94 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
             RefundExport refundExport,
             List<String> batchIds
     ) {
-        return Mono.from(txDsl.selectFrom(REFUND_EXPORTS)
+        String lockKey = refundExport.getInitiativeId() + ":" + refundExport.getProgressive();
+        return Mono.from(txDsl.select(field("pg_advisory_xact_lock(hashtext({0}))", val(lockKey))))
+                .then(Mono.from(txDsl.selectFrom(REFUND_EXPORTS)
                         .where(REFUND_EXPORTS.INITIATIVE_ID.eq(refundExport.getInitiativeId())
-                                .and(REFUND_EXPORTS.PROGRESSIVE.eq(refundExport.getProgressive()))))
+                                .and(REFUND_EXPORTS.PROGRESSIVE.eq(refundExport.getProgressive())))))
                 .map(mapper::fromRecord)
                 .flatMap(existing -> {
-                    if (refundExport.getId() != null
-                            && (!refundExport.getId().equals(existing.getId())
-                                    || !Objects.equals(refundExport.getFileName(), existing.getFileName()))) {
+                    if (hasConflictingExportMetadata(refundExport, existing)) {
                         return Mono.error(new ClientExceptionWithBody(
                                 HttpStatus.CONFLICT,
                                 ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
-                                "Refund export already exists with a different exportId or fileName"
+                                "Refund export already exists with conflicting metadata"
                         ));
                     }
                     return Mono.just(existing);
                 })
-                .switchIfEmpty(Mono.defer(() -> transitionBatchesAndInsertExport(txDsl, refundExport, batchIds)));
+                .switchIfEmpty(Mono.defer(() -> validateBatchAmountsAndTransition(txDsl, refundExport, batchIds)));
+    }
+
+    private static boolean hasConflictingExportMetadata(RefundExport requested, RefundExport existing) {
+        if (requested.getId() != null && !requested.getId().equals(existing.getId())) {
+            return true;
+        }
+        if (!Objects.equals(requested.getFileName(), existing.getFileName())) {
+            return true;
+        }
+        if (requested.getNumberOfBatches() != null
+                && !Objects.equals(requested.getNumberOfBatches(), existing.getNumberOfBatches())) {
+            return true;
+        }
+        return requested.getRefundAmountCents() != null
+                && !Objects.equals(requested.getRefundAmountCents(), existing.getRefundAmountCents());
+    }
+
+    private Mono<RefundExport> validateBatchAmountsAndTransition(
+            DSLContext txDsl,
+            RefundExport refundExport,
+            List<String> batchIds
+    ) {
+        Field<Long> approvedAmountField = coalesce(
+                sum(REWARD_TRANSACTIONS.ACCRUED_REWARD_CENTS)
+                        .filterWhere(REWARD_TRANSACTIONS.REWARD_BATCH_TRX_STATUS.in(
+                                RewardBatchTrxStatus.TO_CHECK.name(),
+                                RewardBatchTrxStatus.CONSULTABLE.name(),
+                                RewardBatchTrxStatus.APPROVED.name()
+                        )),
+                val(0L)
+        ).cast(Long.class);
+
+        return Flux.from(txDsl.select(REWARD_BATCHES.ID, approvedAmountField)
+                        .from(REWARD_BATCHES)
+                        .leftJoin(REWARD_TRANSACTIONS)
+                        .on(REWARD_TRANSACTIONS.REWARD_BATCH_ID.eq(REWARD_BATCHES.ID))
+                        .where(REWARD_BATCHES.INITIATIVE_ID.eq(refundExport.getInitiativeId())
+                                .and(REWARD_BATCHES.ID.in(batchIds))
+                                .and(REWARD_BATCHES.STATUS.eq(RewardBatchStatus.APPROVED.name())))
+                        .groupBy(REWARD_BATCHES.ID))
+                .map(record -> record.value2())
+                .collectList()
+                .flatMap(amounts -> {
+                    if (amounts.size() != batchIds.size()) {
+                        return Mono.error(new ClientExceptionWithBody(
+                                HttpStatus.CONFLICT,
+                                ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
+                                "One or more reward batches are not in APPROVED state"
+                        ));
+                    }
+                    long totalApprovedCents = 0L;
+                    for (Long amount : amounts) {
+                        if (amount == null || amount <= 0L) {
+                            return Mono.error(new ClientExceptionWithBody(
+                                    HttpStatus.CONFLICT,
+                                    ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
+                                    "One or more reward batches have no refundable amount"
+                            ));
+                        }
+                        totalApprovedCents += amount;
+                    }
+                    if (refundExport.getRefundAmountCents() != null
+                            && totalApprovedCents != refundExport.getRefundAmountCents()) {
+                        return Mono.error(new ClientExceptionWithBody(
+                                HttpStatus.CONFLICT,
+                                ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                                "Refund amount does not match approved batch totals"
+                        ));
+                    }
+                    return transitionBatchesAndInsertExport(txDsl, refundExport, batchIds);
+                });
     }
 
     private Mono<RefundExport> transitionBatchesAndInsertExport(
