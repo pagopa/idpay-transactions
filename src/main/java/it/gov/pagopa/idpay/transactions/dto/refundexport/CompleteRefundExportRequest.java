@@ -13,7 +13,7 @@ public record CompleteRefundExportRequest(
         @NotNull @Min(1) @Max(900) Long numberOfBatches,
         @NotNull @Min(1) Long refundAmountCents,
         @NotEmpty @Size(max = 900) List<@NotBlank String> batchIds,
-        String exportId
+        @NotBlank String exportId
 ) {
     public CompleteRefundExportRequest(
             Integer numeroScarico,
