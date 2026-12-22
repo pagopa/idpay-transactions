@@ -49,6 +49,8 @@ import reactor.util.retry.Retry;
 @RequiredArgsConstructor
 public class SqlRefundExportAdapter implements RefundExportPersistencePort {
 
+    private static final String BATCHES_NOT_APPROVED_MESSAGE = "One or more reward batches are not in APPROVED state";
+
     private static final Map<String, Field<?>> SORTABLE_FIELDS = Map.ofEntries(
             Map.entry("id", REFUND_EXPORTS.ID),
             Map.entry("status", REFUND_EXPORTS.STATUS),
@@ -201,7 +203,7 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                         return Mono.error(new ClientExceptionWithBody(
                                 HttpStatus.CONFLICT,
                                 ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
-                                "One or more reward batches are not in APPROVED state"
+                                BATCHES_NOT_APPROVED_MESSAGE
                         ));
                     }
                     return sumApprovedAmountsAndTransition(txDsl, refundExport, batchIds);
@@ -246,7 +248,7 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
             return Mono.error(new ClientExceptionWithBody(
                     HttpStatus.CONFLICT,
                     ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
-                    "One or more reward batches are not in APPROVED state"
+                    BATCHES_NOT_APPROVED_MESSAGE
             ));
         }
         long totalApprovedCents = 0L;
@@ -288,7 +290,7 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                         return Mono.error(new ClientExceptionWithBody(
                                 HttpStatus.CONFLICT,
                                 ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
-                                "One or more reward batches are not in APPROVED state"
+                                BATCHES_NOT_APPROVED_MESSAGE
                         ));
                     }
                     String id = (refundExport.getId() == null || refundExport.getId().isBlank())
