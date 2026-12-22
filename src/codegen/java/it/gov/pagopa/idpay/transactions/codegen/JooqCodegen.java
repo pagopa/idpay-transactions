@@ -83,7 +83,7 @@ public final class JooqCodegen {
                         .withDatabase(new Database()
                                 .withName("org.jooq.meta.postgres.PostgresDatabase")
                                 .withInputSchema(POSTGRES_SCHEMA)
-                                .withIncludes("reward_batches|reward_transactions|reports"))
+                                .withIncludes("reward_batches|reward_transactions|reports|refund_exports"))
                         .withTarget(new Target()
                                 .withPackageName("it.gov.pagopa.idpay.transactions.persistence.sql.generated")
                                 .withDirectory(outputDirectory)));

@@ -53,12 +53,14 @@ class FlywayMigrationIntegrationTest {
                             .collect(java.util.stream.Collectors.joining(","))
             );
             assertEquals(
-                    "reports,reward_batches,reward_transactions",
+                    "reports,reward_batches,reward_transaction_history,reward_transactions",
                     query(flyway, """
                             SELECT table_name
                             FROM information_schema.tables
                             WHERE table_schema = 'idpay-rimborsi'
-                              AND table_name IN ('reports', 'reward_batches', 'reward_transactions')
+                              AND table_name IN (
+                                  'reports', 'reward_batches', 'reward_transaction_history', 'reward_transactions'
+                              )
                             ORDER BY table_name
                             """)
             );

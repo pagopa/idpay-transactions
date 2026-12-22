@@ -17,4 +17,5 @@ public class BlobStorageProperties {
   private String reportsTransactionsContainerReference;
   private String reportsUserDetailsContainerReference;
   private String reportsMerchantBatchContainerReference;
+  private String refundExportsContainerReference;
 }
