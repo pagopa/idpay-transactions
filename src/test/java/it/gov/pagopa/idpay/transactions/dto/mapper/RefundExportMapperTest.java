@@ -49,9 +49,6 @@ class RefundExportMapperTest {
         assertEquals(firstDownloadDate, dto.getFirstDownloadDate());
         assertEquals(223L, dto.getNumberOfBatches());
         assertEquals(225078900L, dto.getRefundAmountCents());
-        assertEquals("initiative1", dto.getInitiativeId());
-        assertEquals(2, dto.getProgressive());
-        assertEquals(RewardBatchAssignee.L3, dto.getOperatorLevel());
     }
 
     @Test
@@ -66,7 +63,6 @@ class RefundExportMapperTest {
         assertNotNull(dto);
         assertEquals(RefundExportStatus.NOT_DOWNLOADED, dto.getStatus());
         assertNull(dto.getFirstDownloadDate());
-        assertNull(dto.getOperatorLevel());
     }
 
     @Test

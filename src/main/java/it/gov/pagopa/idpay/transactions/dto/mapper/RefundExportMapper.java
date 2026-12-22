@@ -22,9 +22,6 @@ public class RefundExportMapper {
                 .firstDownloadDate(refundExport.getFirstDownloadDate())
                 .numberOfBatches(refundExport.getNumberOfBatches())
                 .refundAmountCents(refundExport.getRefundAmountCents())
-                .initiativeId(refundExport.getInitiativeId())
-                .progressive(refundExport.getProgressive())
-                .operatorLevel(refundExport.getOperatorLevel())
                 .build();
     }
 
