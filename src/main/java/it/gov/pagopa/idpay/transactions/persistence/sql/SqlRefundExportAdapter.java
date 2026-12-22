@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Record1;
+import org.jooq.Record2;
 import org.jooq.SQLDialect;
 import org.jooq.SortField;
 import org.jooq.impl.DSL;
@@ -205,7 +206,7 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                                 .and(REWARD_BATCHES.ID.in(batchIds))
                                 .and(REWARD_BATCHES.STATUS.eq(RewardBatchStatus.APPROVED.name())))
                         .groupBy(REWARD_BATCHES.ID))
-                .map(record -> record.value2())
+                .map(Record2::value2)
                 .collectList()
                 .flatMap(amounts -> {
                     if (amounts.size() != batchIds.size()) {
