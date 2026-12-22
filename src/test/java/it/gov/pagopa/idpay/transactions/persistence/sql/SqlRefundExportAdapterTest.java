@@ -326,6 +326,30 @@ class SqlRefundExportAdapterTest extends PostgresqlMigrationTestSupport {
     }
 
     @Test
+    void completeExportRollsBackBatchUpdateWhenInsertConflictsOnExportId() {
+        String sharedExportId = "22222222-139a-4f4b-9a9d-bd1f31924c19";
+        RefundExport existing = export(sharedExportId, "initiative", "E56_20261217_0000020.txt", 17, 20);
+        adapter.save(existing).block();
+
+        insertRewardBatch("b-rollback", "initiative", "m-1", "2026-12", RewardBatchStatus.APPROVED);
+        insertRewardTransaction("t-rollback", "b-rollback", "initiative", 2000L);
+
+        RefundExport conflicting = export(sharedExportId, "initiative", "E56_20261217_0000021.txt", 17, 21);
+        conflicting.setNumberOfBatches(1L);
+        conflicting.setRefundAmountCents(2000L);
+
+        StepVerifier.create(adapter.completeExportAndTransitionBatches(conflicting, List.of("b-rollback")))
+                .expectErrorSatisfies(error -> {
+                    ClientExceptionWithBody ex = assertInstanceOf(ClientExceptionWithBody.class, error);
+                    assertEquals(409, ex.getHttpStatus().value());
+                })
+                .verify();
+
+        assertEquals(RewardBatchStatus.APPROVED.name(), batchStatus("b-rollback"));
+        assertEquals(1L, adapter.countByInitiativeId("initiative").block());
+    }
+
+    @Test
     void completeExportRejectsZeroAmountOrTotalMismatchAndSerializesConcurrentRetries() {
         insertRewardBatch("b-zero", "initiative", "m-1", "2026-12", RewardBatchStatus.APPROVED);
         RefundExport zeroExport = export("11111111-139a-4f4b-9a9d-bd1f31924c19", "initiative", "E56_20261217_0000012.txt", 17, 12);

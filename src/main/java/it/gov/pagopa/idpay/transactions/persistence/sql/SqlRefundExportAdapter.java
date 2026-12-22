@@ -188,6 +188,31 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
             RefundExport refundExport,
             List<String> batchIds
     ) {
+        return Flux.from(txDsl.select(REWARD_BATCHES.ID)
+                        .from(REWARD_BATCHES)
+                        .where(REWARD_BATCHES.INITIATIVE_ID.eq(refundExport.getInitiativeId())
+                                .and(REWARD_BATCHES.ID.in(batchIds))
+                                .and(REWARD_BATCHES.STATUS.eq(RewardBatchStatus.APPROVED.name())))
+                        .orderBy(REWARD_BATCHES.ID.asc())
+                        .forUpdate())
+                .collectList()
+                .flatMap(lockedIds -> {
+                    if (lockedIds.size() != batchIds.size()) {
+                        return Mono.error(new ClientExceptionWithBody(
+                                HttpStatus.CONFLICT,
+                                ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
+                                "One or more reward batches are not in APPROVED state"
+                        ));
+                    }
+                    return sumApprovedAmountsAndTransition(txDsl, refundExport, batchIds);
+                });
+    }
+
+    private Mono<RefundExport> sumApprovedAmountsAndTransition(
+            DSLContext txDsl,
+            RefundExport refundExport,
+            List<String> batchIds
+    ) {
         Field<Long> approvedAmountField = coalesce(
                 sum(REWARD_TRANSACTIONS.ACCRUED_REWARD_CENTS)
                         .filterWhere(REWARD_TRANSACTIONS.REWARD_BATCH_TRX_STATUS.in(
@@ -208,35 +233,42 @@ public class SqlRefundExportAdapter implements RefundExportPersistencePort {
                         .groupBy(REWARD_BATCHES.ID))
                 .map(Record2::value2)
                 .collectList()
-                .flatMap(amounts -> {
-                    if (amounts.size() != batchIds.size()) {
-                        return Mono.error(new ClientExceptionWithBody(
-                                HttpStatus.CONFLICT,
-                                ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
-                                "One or more reward batches are not in APPROVED state"
-                        ));
-                    }
-                    long totalApprovedCents = 0L;
-                    for (Long amount : amounts) {
-                        if (amount == null || amount <= 0L) {
-                            return Mono.error(new ClientExceptionWithBody(
-                                    HttpStatus.CONFLICT,
-                                    ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
-                                    "One or more reward batches have no refundable amount"
-                            ));
-                        }
-                        totalApprovedCents += amount;
-                    }
-                    if (refundExport.getRefundAmountCents() != null
-                            && totalApprovedCents != refundExport.getRefundAmountCents()) {
-                        return Mono.error(new ClientExceptionWithBody(
-                                HttpStatus.CONFLICT,
-                                ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
-                                "Refund amount does not match approved batch totals"
-                        ));
-                    }
-                    return transitionBatchesAndInsertExport(txDsl, refundExport, batchIds);
-                });
+                .flatMap(amounts -> validateTotalsAndTransition(txDsl, refundExport, batchIds, amounts));
+    }
+
+    private Mono<RefundExport> validateTotalsAndTransition(
+            DSLContext txDsl,
+            RefundExport refundExport,
+            List<String> batchIds,
+            List<Long> amounts
+    ) {
+        if (amounts.size() != batchIds.size()) {
+            return Mono.error(new ClientExceptionWithBody(
+                    HttpStatus.CONFLICT,
+                    ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
+                    "One or more reward batches are not in APPROVED state"
+            ));
+        }
+        long totalApprovedCents = 0L;
+        for (Long amount : amounts) {
+            if (amount == null || amount <= 0L) {
+                return Mono.error(new ClientExceptionWithBody(
+                        HttpStatus.CONFLICT,
+                        ExceptionCode.REWARD_BATCH_NOT_APPROVED_OR_REFUNDABLE,
+                        "One or more reward batches have no refundable amount"
+                ));
+            }
+            totalApprovedCents += amount;
+        }
+        if (refundExport.getRefundAmountCents() != null
+                && totalApprovedCents != refundExport.getRefundAmountCents()) {
+            return Mono.error(new ClientExceptionWithBody(
+                    HttpStatus.CONFLICT,
+                    ExceptionCode.REWARD_BATCH_INVALID_REQUEST,
+                    "Refund amount does not match approved batch totals"
+            ));
+        }
+        return transitionBatchesAndInsertExport(txDsl, refundExport, batchIds);
     }
 
     private Mono<RefundExport> transitionBatchesAndInsertExport(
