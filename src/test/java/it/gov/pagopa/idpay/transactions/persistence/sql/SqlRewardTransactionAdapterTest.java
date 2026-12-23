@@ -107,6 +107,22 @@ class SqlRewardTransactionAdapterTest extends PostgresqlMigrationTestSupport {
     }
 
     @Test
+    void shouldPreservePartialReversalAmountWhenLaterSnapshotOmitsIt() {
+        RewardTransaction partial = transaction("transaction-partial", "initiative-1");
+        partial.setTransactionRevision(2L);
+        partial.setPartialReversalAmountCents(400L);
+        RewardTransaction later = transaction("transaction-partial", "initiative-1");
+        later.setTransactionRevision(3L);
+
+        StepVerifier.create(adapter.upsert(partial).then(adapter.upsert(later)))
+                .assertNext(saved -> {
+                    assertEquals(400L, saved.getPartialReversalAmountCents());
+                    assertEquals(3L, saved.getTransactionRevision());
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void shouldPersistNegativeAccruedRewardThroughGenericUpsert() {
         RewardTransaction transaction = transactionWithAccruedReward(
                 "transaction-negative-accrued-reward",

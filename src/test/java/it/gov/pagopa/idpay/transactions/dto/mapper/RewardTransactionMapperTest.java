@@ -51,7 +51,7 @@ class RewardTransactionMapperTest {
                 "additionalProperties", "invoiceData", "creditNoteData", "trxCode", "rewardBatchId",
                 "rewardBatchTrxStatus", "rewardBatchRejectionReason", "rewardBatchOfficialNotes", "rewardBatchInclusionDate",
                 "franchiseName", "pointOfSaleType", "businessName", "invoiceUploadDate", "updateDate",
-                "extendedAuthorization", "voucherAmountCents","initiativeId", "rewardBatchLastMonthElaborated");
+                "extendedAuthorization", "voucherAmountCents","initiativeId", "rewardBatchLastMonthElaborated", "partialReversalAmountCents");
 
         assertNotNull(resultRejected);
         assertCommonFields(resultRejected, rejectedTrx);
@@ -61,7 +61,7 @@ class RewardTransactionMapperTest {
                 "invoiceData", "creditNoteData", "trxCode", "rewardBatchId", "rewardBatchTrxStatus",
                 "rewardBatchRejectionReason", "rewardBatchOfficialNotes", "rewardBatchInclusionDate", "franchiseName", "pointOfSaleType",
                 "businessName", "invoiceUploadDate", "updateDate", "extendedAuthorization",
-                "voucherAmountCents","initiativeId", "rewardBatchLastMonthElaborated");
+                "voucherAmountCents","initiativeId", "rewardBatchLastMonthElaborated", "partialReversalAmountCents");
     }
 
     @Test
@@ -79,7 +79,7 @@ class RewardTransactionMapperTest {
                 "additionalProperties", "invoiceData", "creditNoteData", "trxCode", "rewardBatchId",
                 "rewardBatchTrxStatus", "rewardBatchRejectionReason", "rewardBatchOfficialNotes", "rewardBatchInclusionDate",
                 "franchiseName", "pointOfSaleType", "businessName", "invoiceUploadDate", "updateDate",
-                "extendedAuthorization", "voucherAmountCents","initiativeId", "rewardBatchLastMonthElaborated");
+                "extendedAuthorization", "voucherAmountCents","initiativeId", "rewardBatchLastMonthElaborated", "partialReversalAmountCents");
 
         String expectedId = rewardTrx.getIdTrxAcquirer()
                 .concat(rewardTrx.getAcquirerCode())
@@ -105,8 +105,18 @@ class RewardTransactionMapperTest {
                 "additionalProperties", "invoiceData", "creditNoteData", "trxCode", "rewardBatchId",
                 "rewardBatchTrxStatus", "rewardBatchRejectionReason", "rewardBatchOfficialNotes", "rewardBatchInclusionDate",
                 "franchiseName", "pointOfSaleType", "businessName", "invoiceUploadDate", "updateDate",
-                "extendedAuthorization", "voucherAmountCents","initiativeId", "rewardBatchLastMonthElaborated");
+                "extendedAuthorization", "voucherAmountCents","initiativeId", "rewardBatchLastMonthElaborated", "partialReversalAmountCents");
         TestUtils.checkNotNullFields(result.getRefundInfo());
+    }
+
+    @Test
+    void mapFromDTOTransactionWithPartialReversal() {
+        RewardTransactionDTO transaction = RewardTransactionDTOFaker.mockInstanceRefund(1);
+        transaction.setPartialReversalAmountCents(2000L);
+
+        RewardTransaction result = new RewardTransactionMapper().mapFromDTO(transaction);
+
+        assertEquals(2000L, result.getPartialReversalAmountCents());
     }
 
     private void checkNotNullRewardField(Map<String, Reward> rewardMap) {
@@ -147,6 +157,7 @@ class RewardTransactionMapperTest {
         Assertions.assertSame(result.getMaskedPan(), rewardTrx.getMaskedPan());
         Assertions.assertSame(result.getBrandLogo(), rewardTrx.getBrandLogo());
         Assertions.assertSame(result.getChannel(), rewardTrx.getChannel());
+        assertEquals(rewardTrx.getPartialReversalAmountCents(), result.getPartialReversalAmountCents());
     }
 
     private void assertRefundFields(RewardTransaction resultRefunded, RewardTransactionDTO refundedTrx) {

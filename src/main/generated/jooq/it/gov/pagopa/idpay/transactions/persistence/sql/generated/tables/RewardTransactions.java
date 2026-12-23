@@ -330,6 +330,12 @@ public class RewardTransactions extends TableImpl<RewardTransactionsRecord> {
      */
     public final TableField<RewardTransactionsRecord, JSONB> REWARD_BATCH_OFFICIAL_NOTES = createField(DSL.name("reward_batch_official_notes"), SQLDataType.JSONB, this, "");
 
+    /**
+     * The column
+     * <code>idpay-rimborsi.reward_transactions.partial_reversal_amount_cents</code>.
+     */
+    public final TableField<RewardTransactionsRecord, Long> PARTIAL_REVERSAL_AMOUNT_CENTS = createField(DSL.name("partial_reversal_amount_cents"), SQLDataType.BIGINT, this, "");
+
     private RewardTransactions(Name alias, Table<RewardTransactionsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -431,7 +437,8 @@ public class RewardTransactions extends TableImpl<RewardTransactionsRecord> {
     public List<Check<RewardTransactionsRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("ck_reward_transactions_latest_impact_revision_non_negative"), "((latest_applied_payment_impact_revision >= 0))", true),
-            Internal.createCheck(this, DSL.name("ck_reward_transactions_revision_non_negative"), "((transaction_revision >= 0))", true)
+            Internal.createCheck(this, DSL.name("ck_reward_transactions_revision_non_negative"), "((transaction_revision >= 0))", true),
+            Internal.createCheck(this, DSL.name("reward_transactions_partial_reversal_amount_cents_check"), "((partial_reversal_amount_cents > 0))", true)
         );
     }
 

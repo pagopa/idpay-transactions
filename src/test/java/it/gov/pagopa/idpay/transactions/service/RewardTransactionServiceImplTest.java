@@ -152,6 +152,17 @@ class RewardTransactionServiceImplTest {
     }
 
     @Test
+    void partialReversalKeepsInvoicedTransactionInItsBatch() {
+        RewardTransaction transaction = RewardTransaction.builder().id("transaction")
+                .status(SyncTrxStatus.INVOICED.name()).transactionRevision(6L).build();
+        RewardTransactionEvent event = new RewardTransactionEvent("event", 1,
+                "TRANSACTION_PARTIAL_REVERSAL", null, 6L, transaction);
+        when(synchronizationPort.upsert(transaction)).thenReturn(Mono.just(transaction));
+        StepVerifier.create(service.save(event)).expectNext(transaction).verifyComplete();
+        verify(synchronizationPort).upsert(transaction);
+    }
+
+    @Test
     void eligibilityPropagatesEmptyWhenTransactionHasNoBatchMembership() {
         when(paymentRewardBatchImpactPort.findEligibility("transaction"))
                 .thenReturn(Mono.empty());
