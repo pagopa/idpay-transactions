@@ -271,6 +271,9 @@ public class SqlRewardTransactionAdapter implements RewardTransactionSynchroniza
                         excluded(REWARD_TRANSACTIONS.VOUCHER_AMOUNT_CENTS))
                 .set(REWARD_TRANSACTIONS.ACCRUED_REWARD_CENTS,
                         excluded(REWARD_TRANSACTIONS.ACCRUED_REWARD_CENTS))
+                .set(REWARD_TRANSACTIONS.PARTIAL_REVERSAL_AMOUNT_CENTS,
+                        org.jooq.impl.DSL.coalesce(excluded(REWARD_TRANSACTIONS.PARTIAL_REVERSAL_AMOUNT_CENTS),
+                                REWARD_TRANSACTIONS.PARTIAL_REVERSAL_AMOUNT_CENTS))
                 .set(REWARD_TRANSACTIONS.TRANSACTION_REVISION,
                         excluded(REWARD_TRANSACTIONS.TRANSACTION_REVISION));
     }

@@ -30,6 +30,7 @@ public class RewardTransactionMapper {
             rewardTrx.setTransactionRevision(
                     rewardTrxDto.getTransactionRevision() == null ? 0L : rewardTrxDto.getTransactionRevision()
             );
+            rewardTrx.setPartialReversalAmountCents(rewardTrxDto.getPartialReversalAmountCents());
             rewardTrx.setIdTrxAcquirer(rewardTrxDto.getIdTrxAcquirer());
             rewardTrx.setAcquirerCode(rewardTrxDto.getAcquirerCode());
             rewardTrx.setTrxDate(rewardTrxDto.getTrxDate() != null ? toLocalDateTime(rewardTrxDto.getTrxDate()) : null);

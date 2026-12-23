@@ -21,6 +21,7 @@ public class PointOfSaleTransactionDTO {
   String fiscalCode;
   Long effectiveAmountCents;
   Long rewardAmountCents;
+  Long partialReversalAmountCents;
   Long authorizedAmountCents;
   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
   LocalDateTime trxDate;

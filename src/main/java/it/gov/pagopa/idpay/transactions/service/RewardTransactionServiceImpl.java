@@ -36,6 +36,7 @@ import java.time.LocalDateTime;
 public class RewardTransactionServiceImpl implements RewardTransactionService {
 
     private static final String TRANSACTION_INVOICE_REPLACED = "TRANSACTION_INVOICE_REPLACED";
+    private static final String TRANSACTION_PARTIAL_REVERSAL = "TRANSACTION_PARTIAL_REVERSAL";
 
     private final RewardTransactionSearchPort rewardTransactionSearchPort;
     private final RewardTransactionSynchronizationPort rewardTransactionSynchronizationPort;
@@ -73,6 +74,9 @@ public class RewardTransactionServiceImpl implements RewardTransactionService {
 
     @Override
     public Mono<RewardTransaction> save(RewardTransactionEvent event) {
+        if (TRANSACTION_PARTIAL_REVERSAL.equals(event.eventType())) {
+            return rewardTransactionSynchronizationPort.upsert(event.transaction());
+        }
         if (TRANSACTION_INVOICE_REPLACED.equals(event.eventType())) {
             return paymentRewardBatchImpactPort.applyImpact(new PaymentRewardBatchImpact(
                     event.eventId(),

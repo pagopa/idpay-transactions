@@ -30,6 +30,7 @@ public class RewardTransactionDTO {
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     private OffsetDateTime occurredAt;
     private Long transactionRevision;
+    private Long partialReversalAmountCents;
     private String idTrxAcquirer;
     private String acquirerCode;
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)

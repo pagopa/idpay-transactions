@@ -21,6 +21,7 @@ public class RewardTransaction {
 
     private String id;
     private long transactionRevision;
+    private Long partialReversalAmountCents;
     private String idTrxAcquirer;
     private String acquirerCode;
     private LocalDateTime trxDate;

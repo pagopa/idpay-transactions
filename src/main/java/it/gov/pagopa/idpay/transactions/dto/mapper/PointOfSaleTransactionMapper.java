@@ -55,6 +55,7 @@ public class PointOfSaleTransactionMapper {
             .trxCode(trx.getTrxCode())
         .effectiveAmountCents(trx.getAmountCents())
         .rewardAmountCents(rewardAmount)
+        .partialReversalAmountCents(trx.getPartialReversalAmountCents())
         .authorizedAmountCents(authorizedAmount)
         .trxDate(trx.getTrxDate())
         .trxChargeDate(trx.getTrxChargeDate())

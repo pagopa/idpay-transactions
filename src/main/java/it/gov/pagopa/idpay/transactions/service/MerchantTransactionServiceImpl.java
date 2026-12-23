@@ -176,6 +176,7 @@ public class MerchantTransactionServiceImpl implements MerchantTransactionServic
         MerchantTransactionDTO out = MerchantTransactionDTO.builder()
                 .trxId(transaction.getId())
                 .transactionRevision(transaction.getTransactionRevision())
+                .partialReversalAmountCents(transaction.getPartialReversalAmountCents())
                 .fiscalCode(transaction.getFiscalCode() != null ? transaction.getFiscalCode() : "-")
                 .effectiveAmountCents(transaction.getAmountCents())
                 .rewardAmountCents(transaction.getRewards().get(initiativeId).getAccruedRewardCents())

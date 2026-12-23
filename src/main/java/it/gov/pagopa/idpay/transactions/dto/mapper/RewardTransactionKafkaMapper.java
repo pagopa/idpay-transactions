@@ -23,6 +23,7 @@ public class RewardTransactionKafkaMapper {
         return RewardTransactionKafkaDTO.builder()
                 .id(model.getId())
                 .transactionRevision(model.getTransactionRevision())
+                .partialReversalAmountCents(model.getPartialReversalAmountCents())
                 .idTrxAcquirer(model.getIdTrxAcquirer())
                 .acquirerCode(model.getAcquirerCode())
                 .trxDate(toOffset(model.getTrxDate()))

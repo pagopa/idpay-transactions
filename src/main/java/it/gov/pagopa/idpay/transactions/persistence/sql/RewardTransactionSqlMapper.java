@@ -76,7 +76,8 @@ public class RewardTransactionSqlMapper {
                 accruedRewardCents(transaction.getRewards(), initiativeId),
                 transaction.getTransactionRevision(),
                 0L,
-                toJson(transaction.getRewardBatchOfficialNotes())
+                toJson(transaction.getRewardBatchOfficialNotes()),
+                transaction.getPartialReversalAmountCents()
         );
     }
 
@@ -132,6 +133,7 @@ public class RewardTransactionSqlMapper {
                 .rewardBatchLastMonthElaborated(entity.rewardBatchLastMonthElaborated())
                 .checksError(fromJson(entity.checksError(), ChecksError.class))
                 .transactionRevision(entity.transactionRevision())
+                .partialReversalAmountCents(entity.partialReversalAmountCents())
                 .build();
     }
 
@@ -184,7 +186,8 @@ public class RewardTransactionSqlMapper {
                 transactionRecord.getAccruedRewardCents(),
                 transactionRecord.getTransactionRevision(),
                 transactionRecord.getLatestAppliedPaymentImpactRevision(),
-                r2dbcJson(transactionRecord.getRewardBatchOfficialNotes())
+                r2dbcJson(transactionRecord.getRewardBatchOfficialNotes()),
+                transactionRecord.getPartialReversalAmountCents()
         ));
     }
 
@@ -237,7 +240,8 @@ public class RewardTransactionSqlMapper {
                 entity.accruedRewardCents(),
                 entity.transactionRevision(),
                 entity.latestAppliedPaymentImpactRevision(),
-                jsonb(entity.rewardBatchOfficialNotes())
+                jsonb(entity.rewardBatchOfficialNotes()),
+                entity.partialReversalAmountCents()
         );
     }
 
