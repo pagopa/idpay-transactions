@@ -23,14 +23,15 @@ import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
 import org.jooq.SQL;
 import org.jooq.Schema;
-import org.jooq.Select;
 import org.jooq.Stringly;
 import org.jooq.Table;
 import org.jooq.TableField;
+import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -113,7 +114,7 @@ public class RefundExports extends TableImpl<RefundExportsRecord> {
     }
 
     private RefundExports(Name alias, Table<RefundExportsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("idpay-rimborsi"), DSL.comment(""), () -> IdpayRimborsi.IDPAY_RIMBORSI) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -176,7 +177,7 @@ public class RefundExports extends TableImpl<RefundExportsRecord> {
 
     @Override
     public RefundExports as(Table<?> alias) {
-        return new RefundExports(alias.getQualifiedName(), this);
+        return new RefundExports(alias.getUnqualifiedName(), this);
     }
 
     /**
@@ -208,7 +209,7 @@ public class RefundExports extends TableImpl<RefundExportsRecord> {
      */
     @Override
     public RefundExports where(Condition condition) {
-        return new RefundExports(getQualifiedName(), aliased() ? this : null, null, condition);
+        return new RefundExports(getQualifiedName(), aliased() ? this : null, null, Internal.condition(this, condition));
     }
 
     /**
@@ -275,7 +276,7 @@ public class RefundExports extends TableImpl<RefundExportsRecord> {
      * Create an inline derived table from this table
      */
     @Override
-    public RefundExports whereExists(Select<?> select) {
+    public RefundExports whereExists(TableLike<?> select) {
         return where(DSL.exists(select));
     }
 
@@ -283,7 +284,7 @@ public class RefundExports extends TableImpl<RefundExportsRecord> {
      * Create an inline derived table from this table
      */
     @Override
-    public RefundExports whereNotExists(Select<?> select) {
+    public RefundExports whereNotExists(TableLike<?> select) {
         return where(DSL.notExists(select));
     }
 }

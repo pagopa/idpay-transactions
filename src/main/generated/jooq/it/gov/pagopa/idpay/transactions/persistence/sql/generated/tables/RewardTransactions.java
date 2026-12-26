@@ -29,14 +29,15 @@ import org.jooq.QueryPart;
 import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
-import org.jooq.Select;
 import org.jooq.Stringly;
 import org.jooq.Table;
 import org.jooq.TableField;
+import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -335,7 +336,7 @@ public class RewardTransactions extends TableImpl<RewardTransactionsRecord> {
     }
 
     private RewardTransactions(Name alias, Table<RewardTransactionsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("idpay-rimborsi"), DSL.comment(""), () -> IdpayRimborsi.IDPAY_RIMBORSI) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -390,7 +391,7 @@ public class RewardTransactions extends TableImpl<RewardTransactionsRecord> {
 
         @Override
         public RewardTransactionsPath as(Table<?> alias) {
-            return new RewardTransactionsPath(alias.getQualifiedName(), this);
+            return new RewardTransactionsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -447,7 +448,7 @@ public class RewardTransactions extends TableImpl<RewardTransactionsRecord> {
 
     @Override
     public RewardTransactions as(Table<?> alias) {
-        return new RewardTransactions(alias.getQualifiedName(), this);
+        return new RewardTransactions(alias.getUnqualifiedName(), this);
     }
 
     /**
@@ -479,7 +480,7 @@ public class RewardTransactions extends TableImpl<RewardTransactionsRecord> {
      */
     @Override
     public RewardTransactions where(Condition condition) {
-        return new RewardTransactions(getQualifiedName(), aliased() ? this : null, null, condition);
+        return new RewardTransactions(getQualifiedName(), aliased() ? this : null, null, Internal.condition(this, condition));
     }
 
     /**
@@ -546,7 +547,7 @@ public class RewardTransactions extends TableImpl<RewardTransactionsRecord> {
      * Create an inline derived table from this table
      */
     @Override
-    public RewardTransactions whereExists(Select<?> select) {
+    public RewardTransactions whereExists(TableLike<?> select) {
         return where(DSL.exists(select));
     }
 
@@ -554,7 +555,7 @@ public class RewardTransactions extends TableImpl<RewardTransactionsRecord> {
      * Create an inline derived table from this table
      */
     @Override
-    public RewardTransactions whereNotExists(Select<?> select) {
+    public RewardTransactions whereNotExists(TableLike<?> select) {
         return where(DSL.notExists(select));
     }
 }

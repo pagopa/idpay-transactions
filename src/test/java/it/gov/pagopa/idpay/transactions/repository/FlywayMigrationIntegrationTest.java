@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -25,7 +25,7 @@ class FlywayMigrationIntegrationTest {
     private static final Pattern VERSIONED_MIGRATION_PATTERN = Pattern.compile("V(\\d+)__.*\\.sql");
 
     @Container
-    private static final PostgreSQLContainer<?> postgresql = new PostgreSQLContainer<>("postgres:17-alpine")
+    private static final PostgreSQLContainer postgresql = new PostgreSQLContainer("postgres:17-alpine")
             .withDatabaseName("idpay_transactions")
             .withUsername("idpay")
             .withPassword("idpay");

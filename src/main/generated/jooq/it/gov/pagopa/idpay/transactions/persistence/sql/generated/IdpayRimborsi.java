@@ -14,6 +14,7 @@ import java.util.List;
 
 import org.jooq.Catalog;
 import org.jooq.Table;
+import org.jooq.impl.DSL;
 import org.jooq.impl.SchemaImpl;
 
 
@@ -54,7 +55,7 @@ public class IdpayRimborsi extends SchemaImpl {
      * No further instances allowed
      */
     private IdpayRimborsi() {
-        super("idpay-rimborsi", null);
+        super(DSL.name("idpay-rimborsi"), null, DSL.comment(""));
     }
 
 

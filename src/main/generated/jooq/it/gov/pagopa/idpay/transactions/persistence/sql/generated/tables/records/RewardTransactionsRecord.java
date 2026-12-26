@@ -823,6 +823,6 @@ public class RewardTransactionsRecord extends UpdatableRecordImpl<RewardTransact
         setTransactionRevision(transactionRevision);
         setLatestAppliedPaymentImpactRevision(latestAppliedPaymentImpactRevision);
         setRewardBatchOfficialNotes(rewardBatchOfficialNotes);
-        resetChangedOnNotNull();
+        resetTouchedOnNotNull();
     }
 }
