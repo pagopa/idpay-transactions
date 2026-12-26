@@ -11,7 +11,7 @@ import org.springframework.data.r2dbc.dialect.PostgresDialect;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.r2dbc.connection.R2dbcTransactionManager;
 import org.springframework.transaction.reactive.TransactionalOperator;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
@@ -23,7 +23,7 @@ public abstract class PostgresqlMigrationTestSupport {
     private static final String POSTGRES_SCHEMA = "idpay-rimborsi";
 
     @Container
-    protected static final PostgreSQLContainer<?> postgresql = new PostgreSQLContainer<>("postgres:17-alpine")
+    protected static final PostgreSQLContainer postgresql = new PostgreSQLContainer("postgres:17-alpine")
             .withDatabaseName("idpay_transactions")
             .withUsername("idpay")
             .withPassword("idpay");

@@ -6,7 +6,7 @@ import org.jooq.meta.jaxb.Database;
 import org.jooq.meta.jaxb.Generator;
 import org.jooq.meta.jaxb.Jdbc;
 import org.jooq.meta.jaxb.Target;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,14 +28,14 @@ public final class JooqCodegen {
             throw new IllegalArgumentException("Expected the generated-sources directory");
         }
 
-        try (PostgreSQLContainer<?> postgresql = new PostgreSQLContainer<>("postgres:17-alpine")) {
+        try (PostgreSQLContainer postgresql = new PostgreSQLContainer("postgres:17-alpine")) {
             postgresql.start();
             applyRepositoryMigrations(postgresql);
             GenerationTool.generate(configuration(postgresql, arguments[0]));
         }
     }
 
-    private static void applyRepositoryMigrations(PostgreSQLContainer<?> postgresql) throws Exception {
+    private static void applyRepositoryMigrations(PostgreSQLContainer postgresql) throws Exception {
         try (Connection connection = openConnection(postgresql)) {
             try (Statement statement = connection.createStatement()) {
                 statement.execute("CREATE SCHEMA IF NOT EXISTS \"" + POSTGRES_SCHEMA + "\"");
@@ -55,7 +55,7 @@ public final class JooqCodegen {
         }
     }
 
-    private static Connection openConnection(PostgreSQLContainer<?> postgresql) throws InterruptedException, SQLException {
+    private static Connection openConnection(PostgreSQLContainer postgresql) throws InterruptedException, SQLException {
         SQLException failure = null;
         for (int attempt = 0; attempt < 20; attempt++) {
             try {
@@ -72,7 +72,7 @@ public final class JooqCodegen {
         throw failure;
     }
 
-    private static Configuration configuration(PostgreSQLContainer<?> postgresql, String outputDirectory) {
+    private static Configuration configuration(PostgreSQLContainer postgresql, String outputDirectory) {
         return new Configuration()
                 .withJdbc(new Jdbc()
                         .withDriver("org.postgresql.Driver")
