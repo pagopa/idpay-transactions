@@ -226,6 +226,6 @@ public class ReportsRecord extends UpdatableRecordImpl<ReportsRecord> {
         setOperatorLevel(operatorLevel);
         setFileName(fileName);
         setReportType(reportType);
-        resetChangedOnNotNull();
+        resetTouchedOnNotNull();
     }
 }

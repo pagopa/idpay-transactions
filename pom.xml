@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.0.2</version>
+		<version>4.2.1</version>
 	</parent>
 
 	<groupId>it.gov.pagopa</groupId>
@@ -16,7 +16,6 @@
 
 	<properties>
 		<java.version>25</java.version>
-		<testcontainers.version>1.21.4</testcontainers.version>
 		<argLine>-Duser.timezone=Europe/Rome</argLine> <!-- placeholder to make works both the remote pipeline with sonar cloud and locally -->
 	</properties>
 
@@ -55,9 +54,10 @@
 			<artifactId>jooq-codegen</artifactId>
 			<scope>provided</scope>
 		</dependency>
+		<!-- Artifact renamed in Testcontainers 2.0 (managed by the Spring Boot parent BOM) -->
 		<dependency>
 			<groupId>org.testcontainers</groupId>
-			<artifactId>postgresql</artifactId>
+			<artifactId>testcontainers-postgresql</artifactId>
 			<scope>provided</scope>
 		</dependency>
 		<dependency>
@@ -81,10 +81,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-aspectj</artifactId>
 		</dependency>
+		<!--Springdoc OpenAPI UI (3.3.x is built for the Spring Boot 4.2.x line)-->
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
-			<version>3.0.2</version>
+			<version>3.3.1</version>
 		</dependency>
 		<dependency>
 			<groupId>com.azure.spring</groupId>
@@ -122,10 +123,9 @@
 			<artifactId>commons-text</artifactId>
 			<version>1.15.0</version>
 		</dependency>
-		<dependency>
-			<groupId>org.codehaus.janino</groupId>
-			<artifactId>janino</artifactId>
-		</dependency>
+		<!-- janino removed: Logback 1.6.x (Spring Boot 4.2) dropped the Janino-based
+		     conditional support and Spring Boot 4.2 no longer manages janino either;
+		     logback-spring.xml already uses the type-safe <condition> element. -->
 
 		<dependency>
 			<groupId>com.azure.resourcemanager</groupId>
@@ -167,6 +167,9 @@
 		<dependency>
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-contract-wiremock</artifactId>
+			<!-- Not managed by the Spring Cloud 2026.0 BOM anymore (Contract left the release train);
+			     5.0.x is the standalone line, compatible with Spring Boot 4.2 -->
+			<version>5.0.3</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -181,10 +184,10 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
+		<!-- Version managed by the Spring Boot parent (awaitility.version=4.3.0) -->
 		<dependency>
 			<groupId>org.awaitility</groupId>
 			<artifactId>awaitility</artifactId>
-			<version>4.3.0</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -192,9 +195,10 @@
 			<artifactId>reactor-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Artifact renamed in Testcontainers 2.0 (managed by the Spring Boot parent BOM) -->
 		<dependency>
 			<groupId>org.testcontainers</groupId>
-			<artifactId>junit-jupiter</artifactId>
+			<artifactId>testcontainers-junit-jupiter</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -205,33 +209,69 @@
 		<dependency>
 			<groupId>com.google.guava</groupId>
 			<artifactId>guava</artifactId>
-			<version>33.5.0-jre</version>
+			<!-- 33.7.2+ required for GHSA-xxph-c9ww-hj94 (uncontrolled memory allocation on
+			     deserialization); not managed by the Spring Boot parent -->
+			<version>33.8.0-jre</version>
 		</dependency>
 
 	</dependencies>
 
 	<dependencyManagement>
 		<dependencies>
-			<dependency>
-				<groupId>org.testcontainers</groupId>
-				<artifactId>testcontainers-bom</artifactId>
-				<version>${testcontainers.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
+			<!-- testcontainers-bom import removed: the Spring Boot 4.2 parent already imports
+			     testcontainers-bom 2.0.5 (newer than the previous 1.21.4 pin) -->
+
+			<!-- Spring Cloud BOM (2026.0.x is the release train for Spring Boot 4.2) -->
 			<dependency>
 				<groupId>org.springframework.cloud</groupId>
 				<artifactId>spring-cloud-dependencies</artifactId>
-				<version>2025.1.1</version>
+				<version>2026.0.1</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
+			<!-- Azure BOM (7.6.0 is the release compatible with Spring Boot 4.0-4.2 / Spring Cloud 2025.1-2026.0) -->
 			<dependency>
 				<groupId>com.azure.spring</groupId>
 				<artifactId>spring-cloud-azure-dependencies</artifactId>
-				<version>7.1.0</version>
+				<version>7.6.0</version>
 				<type>pom</type>
 				<scope>import</scope>
+			</dependency>
+
+			<!-- Not managed by the Spring Boot parent (they come from kafka-clients): pinned to
+			     clear the High CVE findings on the compression path (fixed in 1.1.10.9 / 1.11.4) -->
+			<dependency>
+				<groupId>org.xerial.snappy</groupId>
+				<artifactId>snappy-java</artifactId>
+				<version>1.1.10.9</version>
+			</dependency>
+			<dependency>
+				<groupId>at.yawk.lz4</groupId>
+				<artifactId>lz4-java</artifactId>
+				<version>1.11.4</version>
+			</dependency>
+
+			<!-- Not managed by the Spring Boot parent: pinned to clear the High/Medium CVE
+			     findings (GHSA-78wr-2p64-hpwj, GHSA-gwrp-pvrq-jmwv) on the transitive
+			     commons-io 2.5 coming from embedded-redis / testcontainers -->
+			<dependency>
+				<groupId>commons-io</groupId>
+				<artifactId>commons-io</artifactId>
+				<version>2.20.0</version>
+			</dependency>
+
+			<!-- Not managed by the Spring Boot parent (they come from r2dbc-postgresql):
+			     pinned to clear GHSA-p9jg-fcr6-3mhf (SCRAM channel-binding downgrade,
+			     fixed in 3.3) -->
+			<dependency>
+				<groupId>com.ongres.scram</groupId>
+				<artifactId>scram-client</artifactId>
+				<version>3.3</version>
+			</dependency>
+			<dependency>
+				<groupId>com.ongres.scram</groupId>
+				<artifactId>scram-common</artifactId>
+				<version>3.3</version>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
@@ -241,14 +281,17 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
-				<version>3.15.0</version>
+				<!-- Version managed by the Spring Boot parent (3.16.0) -->
 				<configuration>
 					<release>25</release>
+					<compilerArgs>
+						<arg>-Xlint:deprecation</arg>
+					</compilerArgs>
 					<annotationProcessorPaths>
 						<path>
 							<groupId>org.projectlombok</groupId>
 							<artifactId>lombok</artifactId>
-							<version>1.18.42</version>
+							<version>${lombok.version}</version>
 						</path>
 					</annotationProcessorPaths>
 				</configuration>
@@ -296,7 +339,7 @@
 			<plugin>
 				<groupId>org.codehaus.mojo</groupId>
 				<artifactId>build-helper-maven-plugin</artifactId>
-				<version>3.6.0</version>
+				<!-- Version managed by the Spring Boot parent (3.6.2) -->
 				<executions>
 					<execution>
 						<id>add-jooq-generated-sources</id>
@@ -323,6 +366,16 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 				<version>${project.parent.version}</version>
+				<configuration>
+					<!-- Keep the test/codegen infrastructure out of the runtime archive: the
+					     repackage goal includes provided-scope dependencies, and
+					     testcontainers-postgresql (provided, needed to compile the JOOQ codegen
+					     launcher) drags testcontainers + docker-java into the jar. docker-java
+					     bundles vulnerable httpclient5/httpcore5 (GHSA-72q8-9rgw-5g6j Critical,
+					     GHSA-hf6x-8p5f-cgmf / GHSA-v3jc-474w-2wm6 High) with no fixed release
+					     (3.7.1 is the latest), and none of these libraries is used at runtime. -->
+					<excludeGroupIds>org.testcontainers,com.github.docker-java</excludeGroupIds>
+				</configuration>
 				<executions>
 					<execution>
 						<goals>
@@ -334,7 +387,7 @@
 			<plugin>
 				<groupId>io.github.git-commit-id</groupId>
 				<artifactId>git-commit-id-maven-plugin</artifactId>
-				<version>7.0.0</version>
+				<!-- Version managed by the Spring Boot parent (9.2.0) -->
 				<executions>
 					<execution>
 						<id>get-the-git-infos</id>

@@ -200,6 +200,6 @@ public class RefundExportsRecord extends UpdatableRecordImpl<RefundExportsRecord
         setInitiativeId(initiativeId);
         setProgressive(progressive);
         setOperatorLevel(operatorLevel);
-        resetChangedOnNotNull();
+        resetTouchedOnNotNull();
     }
 }
