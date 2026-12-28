@@ -27,13 +27,15 @@ import org.jooq.QueryPart;
 import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
-import org.jooq.Select;
 import org.jooq.Stringly;
 import org.jooq.Table;
 import org.jooq.TableField;
+import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
+import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -124,7 +126,7 @@ public class Reports extends TableImpl<ReportsRecord> {
     }
 
     private Reports(Name alias, Table<ReportsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("idpay-rimborsi"), DSL.comment(""), () -> IdpayRimborsi.IDPAY_RIMBORSI) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -177,7 +179,7 @@ public class Reports extends TableImpl<ReportsRecord> {
 
         @Override
         public ReportsPath as(Table<?> alias) {
-            return new ReportsPath(alias.getQualifiedName(), this);
+            return new ReportsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -221,7 +223,7 @@ public class Reports extends TableImpl<ReportsRecord> {
 
     @Override
     public Reports as(Table<?> alias) {
-        return new Reports(alias.getQualifiedName(), this);
+        return new Reports(alias.getUnqualifiedName(), this);
     }
 
     /**
@@ -253,7 +255,7 @@ public class Reports extends TableImpl<ReportsRecord> {
      */
     @Override
     public Reports where(Condition condition) {
-        return new Reports(getQualifiedName(), aliased() ? this : null, null, condition);
+        return new Reports(getQualifiedName(), aliased() ? this : null, null, Internal.condition(this, condition));
     }
 
     /**
@@ -320,7 +322,7 @@ public class Reports extends TableImpl<ReportsRecord> {
      * Create an inline derived table from this table
      */
     @Override
-    public Reports whereExists(Select<?> select) {
+    public Reports whereExists(TableLike<?> select) {
         return where(DSL.exists(select));
     }
 
@@ -328,7 +330,7 @@ public class Reports extends TableImpl<ReportsRecord> {
      * Create an inline derived table from this table
      */
     @Override
-    public Reports whereNotExists(Select<?> select) {
+    public Reports whereNotExists(TableLike<?> select) {
         return where(DSL.notExists(select));
     }
 }

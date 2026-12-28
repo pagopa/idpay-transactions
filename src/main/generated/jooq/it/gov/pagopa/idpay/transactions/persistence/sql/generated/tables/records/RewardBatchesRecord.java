@@ -465,6 +465,6 @@ public class RewardBatchesRecord extends UpdatableRecordImpl<RewardBatchesRecord
         setInitialAmountCentsAtSend(initialAmountCentsAtSend);
         setSuspendedAmountCentsAtApproving(suspendedAmountCentsAtApproving);
         setReportId(reportId);
-        resetChangedOnNotNull();
+        resetTouchedOnNotNull();
     }
 }
