@@ -177,9 +177,11 @@ class RewardTransactionSqlMapperTest {
         when(entity.initiativeId()).thenReturn(INITIATIVE_ID);
         when(entity.checksError()).thenReturn(Json.of("{\"cfError\":null}"));
 
+        RewardTransactionSqlMapper sqlMapper = mapper();
+
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
-                () -> mapper().fromEntity(entity)
+                () -> sqlMapper.fromEntity(entity)
         );
 
         assertEquals("Unable to deserialize reward transaction JSON", exception.getMessage());

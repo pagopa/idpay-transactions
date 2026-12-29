@@ -93,11 +93,11 @@ class ChecksErrorMapperTest {
 
     @Test
     void mixedChecksErrorRoundTripPreservesAllFlags() throws Exception {
-        JsonMapper mapper = JsonMapper.builder().build();
+        JsonMapper jsonMapper = JsonMapper.builder().build();
         ChecksError original = new ChecksError(true, false, true, false, true, false, false, true);
 
-        String json = mapper.writeValueAsString(original);
-        ChecksError restored = mapper.readValue(json, ChecksError.class);
+        String json = jsonMapper.writeValueAsString(original);
+        ChecksError restored = jsonMapper.readValue(json, ChecksError.class);
 
         assertEquals(original, restored);
     }
