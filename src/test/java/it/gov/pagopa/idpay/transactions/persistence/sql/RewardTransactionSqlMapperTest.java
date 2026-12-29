@@ -1,6 +1,8 @@
 package it.gov.pagopa.idpay.transactions.persistence.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,7 +11,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.r2dbc.postgresql.codec.Json;
 import it.gov.pagopa.common.reactive.kafka.exception.PermanentMessageException;
+import it.gov.pagopa.idpay.transactions.model.ChecksError;
 import it.gov.pagopa.idpay.transactions.model.RefundInfo;
 import it.gov.pagopa.idpay.transactions.model.RewardTransaction;
 import java.util.Collections;
@@ -108,6 +112,80 @@ class RewardTransactionSqlMapperTest {
 
         assertEquals("Unable to deserialize reward transaction JSON", exception.getMessage());
         assertSame(failure, exception.getCause());
+    }
+
+    @Test
+    void shouldKeepNullChecksErrorForSqlNull() {
+        RewardTransactionEntity entity = mock(RewardTransactionEntity.class);
+        when(entity.initiativeId()).thenReturn(INITIATIVE_ID);
+        when(entity.checksError()).thenReturn(null);
+
+        RewardTransaction result = mapper().fromEntity(entity);
+
+        assertNull(result.getChecksError());
+    }
+
+    @Test
+    void shouldDeserializeEmptyChecksError() {
+        RewardTransactionEntity entity = mock(RewardTransactionEntity.class);
+        when(entity.initiativeId()).thenReturn(INITIATIVE_ID);
+        when(entity.checksError()).thenReturn(Json.of("{}"));
+
+        RewardTransaction result = mapper().fromEntity(entity);
+
+        assertEquals(new ChecksError(), result.getChecksError());
+    }
+
+    @Test
+    void shouldDeserializePartialChecksError() {
+        RewardTransactionEntity entity = mock(RewardTransactionEntity.class);
+        when(entity.initiativeId()).thenReturn(INITIATIVE_ID);
+        when(entity.checksError()).thenReturn(Json.of("{\"priceError\":true}"));
+
+        RewardTransaction result = mapper().fromEntity(entity);
+
+        assertEquals(new ChecksError(false, false, false, true, false, false, false, false),
+                result.getChecksError());
+    }
+
+    @Test
+    void shouldDeserializeCompleteMixedChecksError() {
+        RewardTransactionEntity entity = mock(RewardTransactionEntity.class);
+        when(entity.initiativeId()).thenReturn(INITIATIVE_ID);
+        when(entity.checksError()).thenReturn(Json.of("""
+                {
+                  "cfError": true,
+                  "productEligibilityError": false,
+                  "disposalRaeeError": true,
+                  "priceError": false,
+                  "bonusError": true,
+                  "sellerReferenceError": false,
+                  "accountingDocumentError": false,
+                  "genericError": true
+                }
+                """));
+
+        RewardTransaction result = mapper().fromEntity(entity);
+
+        assertEquals(new ChecksError(true, false, true, false, true, false, false, true),
+                result.getChecksError());
+    }
+
+    @Test
+    void shouldRejectExplicitNullPrimitiveChecksError() {
+        RewardTransactionEntity entity = mock(RewardTransactionEntity.class);
+        when(entity.initiativeId()).thenReturn(INITIATIVE_ID);
+        when(entity.checksError()).thenReturn(Json.of("{\"cfError\":null}"));
+
+        RewardTransactionSqlMapper sqlMapper = mapper();
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> sqlMapper.fromEntity(entity)
+        );
+
+        assertEquals("Unable to deserialize reward transaction JSON", exception.getMessage());
+        assertNotNull(exception.getCause());
     }
 
     @Test
