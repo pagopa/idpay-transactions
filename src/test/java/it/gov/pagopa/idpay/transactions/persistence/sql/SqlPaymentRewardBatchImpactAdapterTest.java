@@ -1593,9 +1593,7 @@ class SqlPaymentRewardBatchImpactAdapterTest extends PostgresqlMigrationTestSupp
                 Arguments.of("last-elaborated-month", (Consumer<RewardTransaction>)
                         transaction -> transaction.setRewardBatchLastMonthElaborated("2026-07")),
                 Arguments.of("checks-error", (Consumer<RewardTransaction>)
-                        transaction -> transaction.setChecksError(
-                                new ChecksError(true, false, false, false, false, false, false, false)
-                        ))
+                        transaction -> transaction.setChecksError(new ChecksError()))
         );
     }
 
