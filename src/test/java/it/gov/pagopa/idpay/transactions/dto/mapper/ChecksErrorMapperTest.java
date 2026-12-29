@@ -4,6 +4,7 @@ import it.gov.pagopa.idpay.transactions.dto.ChecksErrorDTO;
 import it.gov.pagopa.idpay.transactions.model.ChecksError;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -88,6 +89,17 @@ class ChecksErrorMapperTest {
         assertTrue(result.isBonusError());
         assertTrue(result.isSellerReferenceError());
         assertTrue(result.isAccountingDocumentError());
+    }
+
+    @Test
+    void mixedChecksErrorRoundTripPreservesAllFlags() throws Exception {
+        JsonMapper mapper = JsonMapper.builder().build();
+        ChecksError original = new ChecksError(true, false, true, false, true, false, false, true);
+
+        String json = mapper.writeValueAsString(original);
+        ChecksError restored = mapper.readValue(json, ChecksError.class);
+
+        assertEquals(original, restored);
     }
 
     @Test

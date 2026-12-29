@@ -12,6 +12,7 @@ import it.gov.pagopa.idpay.transactions.model.RewardTransaction;
 import it.gov.pagopa.idpay.transactions.test.fakers.RewardTransactionDTOFaker;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.ZoneId;
 import java.util.Map;
@@ -28,6 +29,39 @@ class RewardTransactionMapperTest {
 
         //Then
         Assertions.assertNull(result);
+    }
+
+    @Test
+    void dtoReaderShouldKeepMissingChecksErrorNull() throws Exception {
+        JsonMapper reader = JsonMapper.builder().build();
+
+        RewardTransactionDTO dto = reader.readValue("{}", RewardTransactionDTO.class);
+
+        Assertions.assertNull(dto.getChecksError());
+    }
+
+    @Test
+    void dtoReaderShouldAcceptEmptyChecksError() throws Exception {
+        JsonMapper reader = JsonMapper.builder().build();
+
+        RewardTransactionDTO dto = reader.readValue("{\"checksError\":{}}", RewardTransactionDTO.class);
+
+        Assertions.assertEquals(new ChecksError(), dto.getChecksError());
+    }
+
+    @Test
+    void dtoReaderShouldPreservePartialChecksError() throws Exception {
+        JsonMapper reader = JsonMapper.builder().build();
+
+        RewardTransactionDTO dto = reader.readValue(
+                "{\"checksError\":{\"priceError\":true}}",
+                RewardTransactionDTO.class
+        );
+
+        Assertions.assertEquals(
+                new ChecksError(false, false, false, true, false, false, false, false),
+                dto.getChecksError()
+        );
     }
 
     @Test
